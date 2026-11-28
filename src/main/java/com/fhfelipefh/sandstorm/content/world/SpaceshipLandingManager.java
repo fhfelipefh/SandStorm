@@ -3,6 +3,7 @@ package com.fhfelipefh.sandstorm.content.world;
 import com.fhfelipefh.sandstorm.content.block.NaniteFabricatorBlock;
 import com.fhfelipefh.sandstorm.content.block.Printer3DBlock;
 import com.fhfelipefh.sandstorm.content.block.SandStormBlocks;
+import com.fhfelipefh.sandstorm.content.block.SandstoneCrateBlock;
 import com.fhfelipefh.sandstorm.content.block.WirelessSolarReceiverManager;
 import com.fhfelipefh.sandstorm.content.survival.SpawnSafety;
 import com.fhfelipefh.sandstorm.core.SandStormMod;
@@ -12,12 +13,14 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.RandomizableContainer;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.FurnaceBlock;
 import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.levelgen.WorldGenSettings;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplateManager;
@@ -28,6 +31,7 @@ import java.util.Optional;
 public class SpaceshipLandingManager {
 
     private static BlockPos cachedCabinSpawnPos = new BlockPos(0, 75, 4);
+    private static boolean bonusChestRequested = false;
 
     public static void initialize() {
         ServerLevelEvents.LOAD.register(SpaceshipLandingManager::onLevelLoad);
@@ -145,6 +149,7 @@ public class SpaceshipLandingManager {
             template.placeInWorld(level, originPos, originPos, settings, level.getRandom(), 2);
         }
         carveCabinInterior(level, cabinSpawn);
+        removeBuriedChestsUnderSpaceship(level, cabinSpawn);
         buildExpandedSpaceship(level, cabinSpawn);
         ensureCabinWorkstations(level, cabinSpawn);
         markSpaceshipChunksDirty(level, cabinSpawn);
@@ -432,6 +437,17 @@ public class SpaceshipLandingManager {
         level.setBlock(cabinSpawn.offset(2, 0, 1), SandStormBlocks.SANDSTONE_FURNACE.defaultBlockState().setValue(FurnaceBlock.FACING, Direction.WEST), 3);
         level.setBlock(cabinSpawn.offset(2, 1, 1), Blocks.AIR.defaultBlockState(), 3);
 
+        if (isBonusChestEnabled(level.getServer())) {
+            BlockPos cratePos = getBonusChestPos(cabinSpawn);
+            level.setBlock(cratePos.below(), Blocks.SMOOTH_STONE.defaultBlockState(), 3);
+            level.setBlock(cratePos.above(), Blocks.AIR.defaultBlockState(), 3);
+            if (!level.getBlockState(cratePos).is(SandStormBlocks.SANDSTONE_CRATE)) {
+                BlockState crateState = SandStormBlocks.SANDSTONE_CRATE.defaultBlockState().setValue(SandstoneCrateBlock.FACING, Direction.WEST);
+                level.setBlock(cratePos, crateState, 3);
+                RandomizableContainer.setBlockEntityLootTable(level, level.getRandom(), cratePos, SandStormLootTables.SPAWN_BONUS_CHEST);
+            }
+        }
+
         level.setBlock(cabinSpawn.offset(-2, 3, 2), Blocks.SEA_LANTERN.defaultBlockState(), 3);
         level.setBlock(cabinSpawn.offset(2, 3, 2), Blocks.SEA_LANTERN.defaultBlockState(), 3);
 
@@ -480,5 +496,44 @@ public class SpaceshipLandingManager {
 
     public static void setCachedCabinSpawnPos(BlockPos pos) {
         cachedCabinSpawnPos = pos;
+    }
+
+    public static BlockPos getBonusChestPos(BlockPos cabinSpawn) {
+        return cabinSpawn.offset(2, 0, 3);
+    }
+
+    public static void setBonusChestRequested(boolean requested) {
+        bonusChestRequested = requested;
+    }
+
+    public static boolean isBonusChestRequested() {
+        return bonusChestRequested;
+    }
+
+    public static boolean isBonusChestEnabled(MinecraftServer server) {
+        if (bonusChestRequested) {
+            return true;
+        }
+        if (server != null && server.getWorldGenSettings() != null) {
+            WorldGenSettings settings = server.getWorldGenSettings();
+            if (settings.options() != null && settings.options().generateBonusChest()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public static void removeBuriedChestsUnderSpaceship(ServerLevel level, BlockPos cabinSpawn) {
+        for (int x = -7; x <= 7; x++) {
+            for (int z = -8; z <= 12; z++) {
+                for (int y = -8; y <= 0; y++) {
+                    BlockPos pos = cabinSpawn.offset(x, y, z);
+                    BlockState state = level.getBlockState(pos);
+                    if (state.is(Blocks.CHEST) || state.is(Blocks.TRAPPED_CHEST) || state.is(Blocks.TORCH) || state.is(Blocks.WALL_TORCH)) {
+                        level.setBlock(pos, Blocks.AIR.defaultBlockState(), 3);
+                    }
+                }
+            }
+        }
     }
 }

@@ -5,6 +5,7 @@
 	"refmap": "sandstorm.refmap.json",
 	"mixins": [
 		"AbstractHorseMixin",
+		"BonusChestFeatureMixin",
 		"MugenEntityMixin",
 		"MugenLivingEntityMixin",
 		"WaterFluidMixin",

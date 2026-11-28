@@ -39,4 +39,12 @@ class SpaceshipLandingManagerTest {
         assertTrue(SpaceshipLandingManager.isNearSpaceship(cabinPos.offset(50, 0, 50)));
         assertFalse(SpaceshipLandingManager.isNearSpaceship(cabinPos.offset(300, 0, 300)));
     }
+
+    @Test
+    void shouldCalculateBonusChestPositionInsideCabin() {
+        BlockPos cabinPos = new BlockPos(0, 75, 4);
+        BlockPos bonusPos = SpaceshipLandingManager.getBonusChestPos(cabinPos);
+        assertEquals(new BlockPos(2, 75, 7), bonusPos);
+        assertTrue(SpaceshipLandingManager.isNearSpaceship(bonusPos));
+    }
 }
