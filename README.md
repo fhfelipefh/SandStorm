@@ -368,6 +368,11 @@ As galerias abaixo apresentam prévias geradas a partir dos modelos e texturas d
       <sub>Conversão Inicial de Calor em Energia</sub>
     </td>
     <td align="center" width="25%" valign="top">
+      <img src="docs/images/blocks/hand_cranked_generator.png" width="140" alt="Gerador Manual de Manivela"><br>
+      <b>Gerador Manual de Manivela</b><br>
+      <sub>Geração Cinética Early-Game por Clique</sub>
+    </td>
+    <td align="center" width="25%" valign="top">
       <img src="docs/images/blocks/wireless_solar_receiver.png" width="140" alt="Receptor Solar WPT"><br>
       <b>Receptor Solar WPT</b><br>
       <sub>Recepção e Distribuição de Energia Sem Fio</sub>
