@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "pattern": [
+    " L ",
+    " C ",
+    " B "
+  ],
+  "key": {
+    "L": "minecraft:lever",
+    "C": "minecraft:copper_ingot",
+    "B": "minecraft:sandstone"
+  },
+  "result": {
+    "count": 1,
+    "id": "sandstorm:hand_cranked_generator"
+  }
+}

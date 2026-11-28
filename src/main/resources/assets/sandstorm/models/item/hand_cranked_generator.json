@@ -1,0 +1,9 @@
+{
+  "parent": "sandstorm:block/hand_cranked_generator_stage0",
+  "display": {
+    "gui": {
+      "rotation": [30, 225, 0],
+      "scale": [0.625, 0.625, 0.625]
+    }
+  }
+}

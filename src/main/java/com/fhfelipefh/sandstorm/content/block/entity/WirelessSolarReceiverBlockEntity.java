@@ -125,7 +125,7 @@ public class WirelessSolarReceiverBlockEntity extends BlockEntity {
             setChanged();
         }
 
-        WirelessSolarReceiverManager.registerReceiver(level.dimension(), pos, tier);
+        WirelessSolarReceiverManager.ensureRegistered(level.dimension(), pos, tier);
     }
 
     @Override

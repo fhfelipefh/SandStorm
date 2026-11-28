@@ -5,6 +5,7 @@ import com.fhfelipefh.sandstorm.content.block.Printer3DBlock;
 import com.fhfelipefh.sandstorm.content.block.SandStormBlocks;
 import com.fhfelipefh.sandstorm.content.block.SandstoneCrateBlock;
 import com.fhfelipefh.sandstorm.content.block.WirelessSolarReceiverManager;
+import com.fhfelipefh.sandstorm.content.block.entity.WirelessSolarReceiverBlockEntity;
 import com.fhfelipefh.sandstorm.content.survival.SpawnSafety;
 import com.fhfelipefh.sandstorm.core.SandStormMod;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLevelEvents;
@@ -16,6 +17,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.RandomizableContainer;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.FurnaceBlock;
 import net.minecraft.world.level.gamerules.GameRules;
@@ -459,7 +461,19 @@ public class SpaceshipLandingManager {
 
         BlockPos receiverPos = cabinSpawn.offset(0, 6, 1);
         level.setBlock(receiverPos, SandStormBlocks.WIRELESS_SOLAR_RECEIVER.defaultBlockState(), 3);
+        BlockEntity receiverBe = level.getBlockEntity(receiverPos);
+        if (receiverBe instanceof WirelessSolarReceiverBlockEntity wsBe) {
+            wsBe.getEnergyStorage().setStoredEnergy(25000L);
+            wsBe.setChanged();
+        }
         WirelessSolarReceiverManager.registerReceiver(level.dimension(), receiverPos, 1);
+
+        for (int dy = receiverPos.getY() + 1; dy < level.getMaxY(); dy++) {
+            BlockPos skyCol = new BlockPos(receiverPos.getX(), dy, receiverPos.getZ());
+            if (!level.getBlockState(skyCol).isAir()) {
+                level.setBlock(skyCol, Blocks.AIR.defaultBlockState(), 3);
+            }
+        }
 
         for (int dx = -1; dx <= 1; dx++) {
             for (int dz = 0; dz <= 2; dz++) {

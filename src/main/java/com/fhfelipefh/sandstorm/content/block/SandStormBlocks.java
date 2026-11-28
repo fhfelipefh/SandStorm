@@ -9,6 +9,7 @@ import com.fhfelipefh.sandstorm.content.block.entity.CryogenicAtmosphericChiller
 import com.fhfelipefh.sandstorm.content.block.entity.CryostasisPodBlockEntity;
 import com.fhfelipefh.sandstorm.content.block.entity.CryoRevivalVatBlockEntity;
 import com.fhfelipefh.sandstorm.content.block.entity.BasicThermalGeneratorBlockEntity;
+import com.fhfelipefh.sandstorm.content.block.entity.HandCrankedGeneratorBlockEntity;
 import com.fhfelipefh.sandstorm.content.block.entity.BioRegenerationPodBlockEntity;
 import com.fhfelipefh.sandstorm.content.block.entity.BioreactorVatBlockEntity;
 import com.fhfelipefh.sandstorm.content.block.entity.BiosphereDoorBlockEntity;
@@ -382,6 +383,14 @@ public class SandStormBlocks {
                     .strength(3.0f)
                     .lightLevel(state -> state.getValue(BasicThermalGeneratorBlock.LIT) ? 12 : 0)
                     .sound(SoundType.COPPER)));
+    public static final HandCrankedGeneratorBlock HAND_CRANKED_GENERATOR = register("hand_cranked_generator",
+            new HandCrankedGeneratorBlock(BlockBehaviour.Properties.of()
+                    .setId(ResourceKey.create(Registries.BLOCK, SandStormMod.id("hand_cranked_generator")))
+                    .mapColor(MapColor.COLOR_GRAY)
+                    .strength(2.0f)
+                    .sound(SoundType.COPPER)
+                    .noOcclusion()
+                    .requiresCorrectToolForDrops()));
     public static final MaterialDeconstructorBlock MATERIAL_DECONSTRUCTOR = register("material_deconstructor",
             new MaterialDeconstructorBlock(BlockBehaviour.Properties.of()
                     .setId(ResourceKey.create(Registries.BLOCK, SandStormMod.id("material_deconstructor")))
@@ -1457,6 +1466,11 @@ public class SandStormBlocks {
             SandStormMod.id("basic_thermal_generator"),
             new BlockEntityType<>(BasicThermalGeneratorBlockEntity::new, Set.of(BASIC_THERMAL_GENERATOR))
     );
+    public static final BlockEntityType<HandCrankedGeneratorBlockEntity> HAND_CRANKED_GENERATOR_BE = Registry.register(
+            BuiltInRegistries.BLOCK_ENTITY_TYPE,
+            SandStormMod.id("hand_cranked_generator"),
+            new BlockEntityType<>(HandCrankedGeneratorBlockEntity::new, Set.of(HAND_CRANKED_GENERATOR))
+    );
     public static final BlockEntityType<MaterialDeconstructorBlockEntity> MATERIAL_DECONSTRUCTOR_BE = Registry.register(
             BuiltInRegistries.BLOCK_ENTITY_TYPE,
             SandStormMod.id("material_deconstructor"),
@@ -1837,6 +1851,7 @@ public class SandStormBlocks {
         WirelessSolarReceiverManager.initialize();
         ThermalGeneratorManager.initialize();
         BasicThermalGeneratorManager.initialize();
+        HandCrankedGeneratorManager.initialize();
         SupercriticalHeatExchangerManager.initialize();
         registerTransferApi();
     }

@@ -1,0 +1,80 @@
+{
+  "textures": {
+    "top": "sandstorm:block/hand_cranked_generator_top",
+    "bottom": "sandstorm:block/hand_cranked_generator_bottom",
+    "side": "sandstorm:block/hand_cranked_generator_side",
+    "crank": "sandstorm:block/hand_cranked_generator_crank",
+    "particle": "sandstorm:block/hand_cranked_generator_side"
+  },
+  "display": {
+    "gui": {
+      "rotation": [30, 225, 0],
+      "scale": [0.625, 0.625, 0.625]
+    }
+  },
+  "elements": [
+    {
+      "name": "body",
+      "from": [1, 0, 1],
+      "to": [15, 10, 15],
+      "faces": {
+        "down": {"texture": "#bottom", "cullface": "down"},
+        "up": {"texture": "#top"},
+        "north": {"texture": "#side"},
+        "south": {"texture": "#side"},
+        "west": {"texture": "#side"},
+        "east": {"texture": "#side"}
+      }
+    },
+    {
+      "name": "hub",
+      "from": [6, 10, 6],
+      "to": [10, 11, 10],
+      "faces": {
+        "up": {"texture": "#top"},
+        "north": {"texture": "#crank"},
+        "south": {"texture": "#crank"},
+        "west": {"texture": "#crank"},
+        "east": {"texture": "#crank"}
+      }
+    },
+    {
+      "name": "shaft",
+      "from": [7, 11, 7],
+      "to": [9, 13, 9],
+      "faces": {
+        "up": {"texture": "#crank"},
+        "north": {"texture": "#crank"},
+        "south": {"texture": "#crank"},
+        "west": {"texture": "#crank"},
+        "east": {"texture": "#crank"}
+      }
+    },
+    {
+      "name": "arm_south",
+      "from": [7, 12, 8],
+      "to": [9, 13.5, 14],
+      "faces": {
+        "down": {"texture": "#crank"},
+        "up": {"texture": "#crank"},
+        "north": {"texture": "#crank"},
+        "south": {"texture": "#crank"},
+        "west": {"texture": "#crank"},
+        "east": {"texture": "#crank"}
+      }
+    },
+    {
+      "name": "knob_south",
+      "from": [6.5, 13.5, 12],
+      "to": [9.5, 15.5, 14],
+      "faces": {
+        "down": {"texture": "#crank"},
+        "up": {"texture": "#crank"},
+        "north": {"texture": "#crank"},
+        "south": {"texture": "#crank"},
+        "west": {"texture": "#crank"},
+        "east": {"texture": "#crank"}
+      }
+    }
+  ]
+}

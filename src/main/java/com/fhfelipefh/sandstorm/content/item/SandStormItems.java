@@ -434,6 +434,7 @@ public class SandStormItems {
                         entries.accept(SandStormBlocks.WIRELESS_SOLAR_RECEIVER_TIER4);
                         entries.accept(SandStormBlocks.WIRELESS_SOLAR_RECEIVER_TIER5);
                         entries.accept(SandStormBlocks.BASIC_THERMAL_GENERATOR);
+                        entries.accept(SandStormBlocks.HAND_CRANKED_GENERATOR);
                         entries.accept(SandStormBlocks.MATERIAL_DECONSTRUCTOR);
                         entries.accept(SandStormBlocks.THERMAL_GENERATOR);
                         entries.accept(SandStormBlocks.WPT_RELAY_TOWER);

@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "pattern": [
+    " S ",
+    " M ",
+    " B "
+  ],
+  "key": {
+    "S": "minecraft:stick",
+    "M": "sandstorm:scrap_metal",
+    "B": "minecraft:sandstone"
+  },
+  "result": {
+    "count": 1,
+    "id": "sandstorm:hand_cranked_generator"
+  }
+}

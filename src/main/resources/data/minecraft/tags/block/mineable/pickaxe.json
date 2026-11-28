@@ -30,6 +30,7 @@
     "sandstorm:wireless_solar_receiver_tier4",
     "sandstorm:wireless_solar_receiver_tier5",
     "sandstorm:basic_thermal_generator",
+    "sandstorm:hand_cranked_generator",
     "sandstorm:material_deconstructor",
     "sandstorm:thermal_generator",
     "sandstorm:hydroponic_chamber",

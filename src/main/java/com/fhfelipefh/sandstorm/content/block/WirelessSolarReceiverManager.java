@@ -52,7 +52,11 @@ public class WirelessSolarReceiverManager {
 
     public static void registerReceiver(ResourceKey<Level> dim, BlockPos pos, int tier) {
         RECEIVER_MAP.computeIfAbsent(dim, k -> new ConcurrentHashMap<>()).put(pos.immutable(), tier);
-        CACHED_RECEIVER_MAP.computeIfAbsent(dim, k -> new ConcurrentHashMap<>()).put(pos.immutable(), new ReceiverEvaluation(0.0, 0L));
+        CACHED_RECEIVER_MAP.computeIfAbsent(dim, k -> new ConcurrentHashMap<>()).putIfAbsent(pos.immutable(), new ReceiverEvaluation(0.0, 0L));
+    }
+
+    public static void ensureRegistered(ResourceKey<Level> dim, BlockPos pos, int tier) {
+        RECEIVER_MAP.computeIfAbsent(dim, k -> new ConcurrentHashMap<>()).putIfAbsent(pos.immutable(), tier);
     }
 
     public static void unregisterReceiver(ResourceKey<Level> dim, BlockPos pos) {
@@ -97,7 +101,8 @@ public class WirelessSolarReceiverManager {
         long basicThermalCharge = BasicThermalGeneratorManager.getWptChargeAt(level, pos);
         long accumulatorCharge = SolidStateAccumulatorManager.getWptChargeAt(level, pos);
         long exchangerCharge = SupercriticalHeatExchangerManager.getWptChargeAt(level, pos);
-        long maxCharge = Math.max(Math.max(thermalCharge, basicThermalCharge), Math.max(accumulatorCharge, exchangerCharge));
+        long crankCharge = HandCrankedGeneratorManager.getWptChargeAt(level, pos);
+        long maxCharge = Math.max(Math.max(thermalCharge, basicThermalCharge), Math.max(Math.max(accumulatorCharge, exchangerCharge), crankCharge));
         Map<BlockPos, ReceiverEvaluation> cachedMap = CACHED_RECEIVER_MAP.get(level.dimension());
         if (cachedMap != null && !cachedMap.isEmpty()) {
             for (Map.Entry<BlockPos, ReceiverEvaluation> entry : cachedMap.entrySet()) {
@@ -108,7 +113,9 @@ public class WirelessSolarReceiverManager {
                     }
                 }
             }
-            return maxCharge;
+            if (maxCharge > 0) {
+                return maxCharge;
+            }
         }
         Map<BlockPos, Integer> map = RECEIVER_MAP.get(level.dimension());
         if (map == null || map.isEmpty()) {
@@ -127,12 +134,20 @@ public class WirelessSolarReceiverManager {
             boolean canSeeSky = level.canSeeSky(rPos.above());
             double receiverWeather = weather;
             BlockEntity be = level.getBlockEntity(rPos);
-            if (be instanceof WirelessSolarReceiverBlockEntity wbe && wbe.hasRefractionLens()) {
-                receiverWeather = Math.max(receiverWeather, 0.40);
+            long storedEnergy = 0L;
+            if (be instanceof WirelessSolarReceiverBlockEntity wbe) {
+                if (wbe.hasRefractionLens()) {
+                    receiverWeather = Math.max(receiverWeather, 0.40);
+                }
+                storedEnergy = wbe.getEnergyStorage().getStoredEnergy();
             }
             WirelessChargerComponent charger = getCharger(tier);
             double effectiveRadius = charger.calculateEffectiveRadius(canSeeSky, isDay, skyDarken, receiverWeather);
             long rate = charger.calculateTransferRate(canSeeSky, isDay, skyDarken, receiverWeather);
+            if (rate <= 0 && storedEnergy > 0) {
+                rate = Math.min(storedEnergy, charger.getBaseTransferRate() / 2);
+                effectiveRadius = charger.getBaseRadius();
+            }
             if (effectiveRadius > 0 && rate > 0) {
                 if (pos.distSqr(rPos) <= effectiveRadius * effectiveRadius) {
                     if (rate > maxCharge) {
@@ -151,10 +166,6 @@ public class WirelessSolarReceiverManager {
     }
 
     public static void tickLevel(ServerLevel level) {
-        if (level.players().isEmpty()) {
-            return;
-        }
-
         Map<BlockPos, Integer> map = RECEIVER_MAP.get(level.dimension());
         if (map == null || map.isEmpty()) {
             return;
@@ -180,12 +191,25 @@ public class WirelessSolarReceiverManager {
             boolean canSeeSky = level.canSeeSky(pos.above());
             double receiverWeather = weather;
             BlockEntity be = level.getBlockEntity(pos);
-            if (be instanceof WirelessSolarReceiverBlockEntity wbe && wbe.hasRefractionLens()) {
-                receiverWeather = Math.max(receiverWeather, 0.40);
+            long storedEnergy = 0L;
+            if (be instanceof WirelessSolarReceiverBlockEntity wbe) {
+                if (wbe.hasRefractionLens()) {
+                    receiverWeather = Math.max(receiverWeather, 0.40);
+                }
+                storedEnergy = wbe.getEnergyStorage().getStoredEnergy();
             }
             WirelessChargerComponent charger = getCharger(tier);
             double effectiveRadius = charger.calculateEffectiveRadius(canSeeSky, isDay, skyDarken, receiverWeather);
             long transferRatePerTick = charger.calculateTransferRate(canSeeSky, isDay, skyDarken, receiverWeather);
+
+            if (transferRatePerTick <= 0 && storedEnergy > 0) {
+                transferRatePerTick = Math.min(storedEnergy, charger.getBaseTransferRate() / 2);
+                effectiveRadius = charger.getBaseRadius();
+                if (be instanceof WirelessSolarReceiverBlockEntity wbe) {
+                    wbe.getEnergyStorage().setStoredEnergy(Math.max(0, storedEnergy - transferRatePerTick));
+                    wbe.setChanged();
+                }
+            }
 
             double radiusSq = effectiveRadius * effectiveRadius;
             CACHED_RECEIVER_MAP.computeIfAbsent(level.dimension(), k -> new ConcurrentHashMap<>())
@@ -195,20 +219,22 @@ public class WirelessSolarReceiverManager {
                 continue;
             }
 
-            for (ServerPlayer player : level.players()) {
-                if (player.distanceToSqr(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5) <= radiusSq) {
-                    if (SuitSurvivalHandler.countEquippedSuitPieces(player) > 0) {
-                        SuitPowerComponent suit = SuitSurvivalHandler.getOrCreateSuit(player);
-                        long playerRate = transferRatePerTick;
-                        if (playerRate < charger.calculateTransferRate(canSeeSky, isDay, skyDarken, 0.40)
-                                && PlayerSuitSavedData.get(level.getServer()).hasUpgrade(player.getUUID(), "advanced_lens")) {
-                            playerRate = charger.calculateTransferRate(canSeeSky, isDay, skyDarken, 0.40);
-                        }
-                        long totalTransfer = playerRate * 20;
-                        long received = suit.getEnergyStorage().receiveEnergy(totalTransfer);
-                        boolean batteryNearlyFull = suit.getEnergyStorage().getStoredEnergy() >= suit.getEnergyStorage().getCapacity() * 0.98;
-                        if (received > 0 && !batteryNearlyFull && player.tickCount % 200 == 0) {
-                            level.playSound(null, player.blockPosition(), SandStormSoundEvents.SUIT_SOLAR_CHARGE, SoundSource.PLAYERS, 0.08f, 1.0f);
+            if (!level.players().isEmpty()) {
+                for (ServerPlayer player : level.players()) {
+                    if (player.distanceToSqr(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5) <= radiusSq) {
+                        if (SuitSurvivalHandler.countEquippedSuitPieces(player) > 0) {
+                            SuitPowerComponent suit = SuitSurvivalHandler.getOrCreateSuit(player);
+                            long playerRate = transferRatePerTick;
+                            if (playerRate < charger.calculateTransferRate(canSeeSky, isDay, skyDarken, 0.40)
+                                    && PlayerSuitSavedData.get(level.getServer()).hasUpgrade(player.getUUID(), "advanced_lens")) {
+                                playerRate = charger.calculateTransferRate(canSeeSky, isDay, skyDarken, 0.40);
+                            }
+                            long totalTransfer = playerRate * 20;
+                            long received = suit.getEnergyStorage().receiveEnergy(totalTransfer);
+                            boolean batteryNearlyFull = suit.getEnergyStorage().getStoredEnergy() >= suit.getEnergyStorage().getCapacity() * 0.98;
+                            if (received > 0 && !batteryNearlyFull && player.tickCount % 200 == 0) {
+                                level.playSound(null, player.blockPosition(), SandStormSoundEvents.SUIT_SOLAR_CHARGE, SoundSource.PLAYERS, 0.08f, 1.0f);
+                            }
                         }
                     }
                 }
