@@ -120,11 +120,8 @@ public class SuitSurvivalHandler {
         suit.updateEquippedArmorCount(armorCount);
 
         PlayerSuitSavedData suitData = PlayerSuitSavedData.get((ServerLevel) player.level());
-        if (suitData.hasUpgrade(player.getUUID(), "battery")) {
-            suit.setCapacity(150000L);
-        } else {
-            suit.setCapacity(100000L);
-        }
+        int batteryCount = suitData.getUpgradeCount(player.getUUID(), "battery");
+        suit.setCapacity(100000L + (batteryCount * 50000L));
 
         if (suitData.hasUpgrade(player.getUUID(), "jetpack")) {
             handleJetpackFlight(player);

@@ -67,12 +67,15 @@ public class SuitUpgradeItem extends Item {
 
             ServerLevel serverLevel = (ServerLevel) serverPlayer.level();
             PlayerSuitSavedData data = PlayerSuitSavedData.get(serverLevel);
-            if (data.hasUpgrade(serverPlayer.getUUID(), upgradeType.getId())) {
+            boolean isBattery = upgradeType == UpgradeType.BATTERY;
+            if (!isBattery && data.hasUpgrade(serverPlayer.getUUID(), upgradeType.getId())) {
                 serverPlayer.sendSystemMessage(Component.translatable("message.sandstorm.suit_upgrade_already_installed"), true);
                 return InteractionResult.FAIL;
             }
 
-            boolean installed = data.addUpgrade(serverPlayer.getUUID(), upgradeType.getId());
+            boolean installed = isBattery
+                    ? data.addStackableUpgrade(serverPlayer.getUUID(), upgradeType.getId())
+                    : data.addUpgrade(serverPlayer.getUUID(), upgradeType.getId());
             if (installed) {
                 serverPlayer.addTag("sandstorm.upgrade." + upgradeType.getId());
                 stack.shrink(1);

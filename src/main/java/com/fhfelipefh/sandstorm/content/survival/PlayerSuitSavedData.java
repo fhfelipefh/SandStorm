@@ -143,6 +143,41 @@ public class PlayerSuitSavedData extends SavedData {
         setDirty();
     }
 
+    public int getUpgradeCount(UUID playerUuid, String upgrade) {
+        Entry entry = getSuitData(playerUuid);
+        if (entry == null) {
+            return 0;
+        }
+        int count = 0;
+        for (String u : entry.upgrades()) {
+            if (u.equals(upgrade)) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    public boolean addStackableUpgrade(UUID playerUuid, String upgrade) {
+        Entry existing = suitMap.get(playerUuid);
+        if (existing == null && singleplayerEntry != null) {
+            existing = singleplayerEntry;
+        }
+        if (existing == null) {
+            Entry newEntry = new Entry(playerUuid, 50000, 37.0, List.of(upgrade));
+            suitMap.put(playerUuid, newEntry);
+            singleplayerEntry = newEntry;
+            setDirty();
+            return true;
+        }
+        List<String> updated = new ArrayList<>(existing.upgrades());
+        updated.add(upgrade);
+        Entry updatedEntry = new Entry(existing.uuid(), existing.energy(), existing.temperature(), updated);
+        suitMap.put(playerUuid, updatedEntry);
+        singleplayerEntry = updatedEntry;
+        setDirty();
+        return true;
+    }
+
     public boolean addUpgrade(UUID playerUuid, String upgrade) {
         Entry existing = suitMap.get(playerUuid);
         if (existing == null && singleplayerEntry != null) {

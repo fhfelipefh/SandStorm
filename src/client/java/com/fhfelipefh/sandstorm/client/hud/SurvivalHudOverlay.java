@@ -109,7 +109,9 @@ public class SurvivalHudOverlay implements HudElement {
             lastStoredEnergy = storedEnergy;
             lastCapacity = capacity;
             double energyPercent = capacity > 0 ? ((double) storedEnergy * 100.0 / (double) capacity) : 0.0;
-            String energyText = String.format(Locale.ROOT, "BAT: %.2f%%", energyPercent);
+            String energyText = capacity > 100000L
+                    ? String.format(Locale.ROOT, "BAT: %.2f%% (%dK)", energyPercent, capacity / 1000L)
+                    : String.format(Locale.ROOT, "BAT: %.2f%%", energyPercent);
             cachedEnergyComp = Component.literal(energyText);
             cachedBatWidth = client.font.width(energyText);
             cachedBatteryColor = getBatteryColor(energyPercent);

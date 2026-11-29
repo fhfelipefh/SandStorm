@@ -124,6 +124,9 @@ public class BasicThermalGeneratorBlockEntity extends BlockEntity implements Wor
         if (stack.is(Items.STICK)) {
             return 100;
         }
+        if (stack.is(Items.LAVA_BUCKET)) {
+            return 20000;
+        }
         return 0;
     }
 
@@ -143,7 +146,15 @@ public class BasicThermalGeneratorBlockEntity extends BlockEntity implements Wor
             if (fuelDuration > 0) {
                 burnTime = fuelDuration;
                 maxBurnTime = fuelDuration;
-                fuelStack.shrink(1);
+                if (fuelStack.is(Items.LAVA_BUCKET)) {
+                    if (fuelStack.getCount() == 1) {
+                        items.set(0, new ItemStack(Items.BUCKET));
+                    } else {
+                        fuelStack.shrink(1);
+                    }
+                } else {
+                    fuelStack.shrink(1);
+                }
                 dirty = true;
             }
         }
@@ -173,7 +184,7 @@ public class BasicThermalGeneratorBlockEntity extends BlockEntity implements Wor
 
     @Override
     public boolean canTakeItemThroughFace(int slot, ItemStack stack, Direction dir) {
-        return false;
+        return slot == 0 && stack.is(Items.BUCKET);
     }
 
     @Override
