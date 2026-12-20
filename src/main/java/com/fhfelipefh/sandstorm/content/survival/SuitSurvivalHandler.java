@@ -122,6 +122,7 @@ public class SuitSurvivalHandler {
         PlayerSuitSavedData suitData = PlayerSuitSavedData.get((ServerLevel) player.level());
         int batteryCount = suitData.getUpgradeCount(player.getUUID(), "battery");
         suit.setCapacity(100000L + (batteryCount * 50000L));
+        suit.setInfiniteEnergy(player.isCreative());
 
         if (suitData.hasUpgrade(player.getUUID(), "jetpack")) {
             handleJetpackFlight(player);
@@ -275,7 +276,7 @@ public class SuitSurvivalHandler {
             }
         }
 
-        if (isOverworld && sandStormWorld && weather.canCauseSandDamage() && canSeeSky && !suit.isFullSuitEquipped()) {
+        if (isOverworld && sandStormWorld && !player.isCreative() && !player.isSpectator() && weather.canCauseSandDamage() && canSeeSky && !suit.isFullSuitEquipped()) {
             if (player.tickCount % 40 == 0) {
                 player.hurtServer(player.level(), player.damageSources().dryOut(), 1.0f);
             }
@@ -589,6 +590,9 @@ public class SuitSurvivalHandler {
             return 0L;
         }
         SuitPowerComponent suit = getOrCreateSuit(player);
+        if (suit.isInfiniteEnergy()) {
+            return maxAmount;
+        }
         long stored = suit.getEnergyStorage().getStoredEnergy();
         long fromSuit = Math.min(stored, maxAmount);
         if (fromSuit > 0L) {

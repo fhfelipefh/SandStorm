@@ -9,6 +9,7 @@ public class SuitPowerComponent {
     public static final long BASE_CAPACITY = 100000L;
     private final EnergyStorageComponent energyStorage;
     private final ThermalComponent thermal;
+    private boolean infiniteEnergy;
     private final Set<ExoSuitChipComponent> installedChips = EnumSet.noneOf(ExoSuitChipComponent.class);
     private final long idleConsumptionPerTick;
     private final long thermalRegulationCostPerTick;
@@ -33,12 +34,23 @@ public class SuitPowerComponent {
         this.equippedArmorCount = Math.clamp(count, 0, 4);
     }
 
+    public void setInfiniteEnergy(boolean infiniteEnergy) {
+        this.infiniteEnergy = infiniteEnergy;
+        if (infiniteEnergy) {
+            energyStorage.setStoredEnergy(energyStorage.getCapacity());
+        }
+    }
+
+    public boolean isInfiniteEnergy() {
+        return infiniteEnergy;
+    }
+
     public boolean isFullSuitEquipped() {
         return equippedArmorCount >= 4;
     }
 
     public boolean consumeEnergy(long amount) {
-        if (amount <= 0) {
+        if (amount <= 0 || infiniteEnergy) {
             return true;
         }
         if (energyStorage.getStoredEnergy() >= amount) {
