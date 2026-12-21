@@ -1,5 +1,5 @@
 #[cfg(test)]
-mod sandworm_ai_test {
+mod sandworm_ai_rules {
     use crate::sandworm_ai::*;
     use crate::sandworm_state::SandwormState;
     use crate::vec3::{Aabb, Vec3};
