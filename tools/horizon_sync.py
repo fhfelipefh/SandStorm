@@ -620,12 +620,22 @@ def write_recipes_rust(recipes):
     RECIPE_OUT.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
 
 
+def write_creative_tab(names):
+    items = sorted(names["item"] | names["block"])
+    icon = "printer_3d" if "printer_3d" in items else items[0]
+    write_json(
+        HZ / "data" / NS / "horizon" / "creative_tab" / "sandstorm.json",
+        {"title": "SandStorm", "icon": f"{NS}:{icon}", "items": [f"{NS}:{name}" for name in items]},
+    )
+
+
 def main():
     blocks, items, skipped = generate()
     sync_resources()
     recipes = parse_machine_recipes()
     write_recipes_rust(recipes)
     names = declared_ids()
+    write_creative_tab(names)
     dropped = sanitize_tags(names) + sanitize_recipes(names)
     print(f"blocks={blocks} items={items} skipped={len(skipped)} dropped={len(dropped)} machine_recipes={len(recipes)}")
     for line in skipped:
