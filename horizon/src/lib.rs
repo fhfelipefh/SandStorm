@@ -41,6 +41,8 @@ mod config;
 mod suit_upgrade;
 #[allow(dead_code)]
 mod player_suit_saved_data;
+#[allow(dead_code)]
+mod suit_survival;
 mod machine;
 mod recipe;
 mod recipes_data;

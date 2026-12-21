@@ -42,7 +42,8 @@ class HorizonTestNameParityArchitectureTest {
             "GameMetricsTrackerTest",
             "IonSandstormTest",
             "SandStormConfigTest",
-            "SuitUpgradeTest"
+            "SuitUpgradeTest",
+            "SuitSurvivalHandlerTest"
     );
 
     @Test
