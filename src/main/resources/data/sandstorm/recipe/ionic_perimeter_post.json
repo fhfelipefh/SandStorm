@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "pattern": [
+    " Q ",
+    "CMC",
+    "SES"
+  ],
+  "key": {
+    "Q": "sandstorm:piezo_quartz_shard",
+    "C": "sandstorm:copper_coil",
+    "M": "sandstorm:circuit_board",
+    "S": "sandstorm:structural_plate",
+    "E": "sandstorm:electric_component"
+  },
+  "result": {
+    "count": 1,
+    "id": "sandstorm:ionic_perimeter_post"
+  }
+}

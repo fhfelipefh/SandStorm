@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "pattern": [
+    "PRP",
+    "SMS",
+    "SSS"
+  ],
+  "key": {
+    "P": "sandstorm:piezo_resonator",
+    "R": "sandstorm:electric_component",
+    "S": "sandstorm:structural_plate",
+    "M": "sandstorm:circuit_board"
+  },
+  "result": {
+    "count": 1,
+    "id": "sandstorm:sonic_wall_emitter"
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "lit=false": {
+      "model": "sandstorm:block/emp_net_emitter"
+    },
+    "lit=true": {
+      "model": "sandstorm:block/emp_net_emitter_active"
+    }
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "parent": "minecraft:block/cube_bottom_top",
+  "textures": {
+    "particle": "sandstorm:block/sonic_wall_emitter_side_active",
+    "side": "sandstorm:block/sonic_wall_emitter_side_active",
+    "top": "sandstorm:block/sonic_wall_emitter_top",
+    "bottom": "sandstorm:block/mob_ward_emitter_bottom"
+  }
+}

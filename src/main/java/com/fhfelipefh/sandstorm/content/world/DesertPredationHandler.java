@@ -2,6 +2,7 @@ package com.fhfelipefh.sandstorm.content.world;
 
 import com.fhfelipefh.sandstorm.content.defense.AcousticDefenseTracker;
 import com.fhfelipefh.sandstorm.content.defense.KineticShieldTracker;
+import com.fhfelipefh.sandstorm.content.defense.MobWardTracker;
 import com.fhfelipefh.sandstorm.content.entity.SandStormEntities;
 import com.fhfelipefh.sandstorm.content.entity.SandwormEntity;
 import com.fhfelipefh.sandstorm.content.entity.ai.DesertExplorationWanderGoal;
@@ -166,6 +167,9 @@ public class DesertPredationHandler {
     private static void executeAmbush(PendingAmbush ambush) {
         ServerLevel level = ambush.level();
         if (!level.isLoaded(ambush.strikePos())) {
+            return;
+        }
+        if (MobWardTracker.blocksSpawn(level.dimension(), ambush.strikePos(), false)) {
             return;
         }
 

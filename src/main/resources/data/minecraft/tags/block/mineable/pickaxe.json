@@ -163,6 +163,12 @@
     "sandstorm:hydroponic_tray",
     "sandstorm:seismic_resonance_catalyst",
     "sandstorm:stellar_singularity_reactor",
-    "sandstorm:sand_suction_quarry"
+    "sandstorm:sand_suction_quarry",
+    "sandstorm:sonic_wall_emitter",
+    "sandstorm:exclusion_beacon",
+    "sandstorm:pressure_dome_emitter",
+    "sandstorm:salt_iron_fence_emitter",
+    "sandstorm:ionic_perimeter_post",
+    "sandstorm:emp_net_emitter"
   ]
 }

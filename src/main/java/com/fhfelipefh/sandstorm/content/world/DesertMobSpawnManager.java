@@ -2,6 +2,7 @@ package com.fhfelipefh.sandstorm.content.world;
 
 import com.fhfelipefh.sandstorm.content.block.SandStormBlocks;
 import com.fhfelipefh.sandstorm.content.defense.AcousticDefenseTracker;
+import com.fhfelipefh.sandstorm.content.defense.MobWardTracker;
 import com.fhfelipefh.sandstorm.content.defense.KineticShieldTracker;
 import com.fhfelipefh.sandstorm.content.entity.CrawlerDroneEntity;
 import com.fhfelipefh.sandstorm.content.entity.CyberHoundEntity;
@@ -172,6 +173,10 @@ public class DesertMobSpawnManager {
                 continue;
             }
             if (AcousticDefenseTracker.isInsideAcousticDamping(level.dimension(), targetPos)) {
+                continue;
+            }
+
+            if (MobWardTracker.blocksSpawn(level.dimension(), targetPos, true)) {
                 continue;
             }
 
@@ -390,6 +395,9 @@ public class DesertMobSpawnManager {
             }
 
             BlockPos nestPos = new BlockPos(rx, surfaceY, rz);
+            if (MobWardTracker.blocksSpawn(level.dimension(), nestPos, false)) {
+                continue;
+            }
             if (!level.getBlockState(nestPos).isAir() || !level.canSeeSky(nestPos)) {
                 continue;
             }

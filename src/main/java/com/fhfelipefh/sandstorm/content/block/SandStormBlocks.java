@@ -39,6 +39,7 @@ import com.fhfelipefh.sandstorm.content.block.entity.KineticShieldGeneratorBlock
 import com.fhfelipefh.sandstorm.content.block.entity.LithoPlasmaExtractorBlockEntity;
 import com.fhfelipefh.sandstorm.content.block.entity.MaterialDeconstructorBlockEntity;
 import com.fhfelipefh.sandstorm.content.block.entity.MegastructureConstructorBlockEntity;
+import com.fhfelipefh.sandstorm.content.block.entity.MobWardEmitterBlockEntity;
 import com.fhfelipefh.sandstorm.content.block.entity.MolecularModifierBlockEntity;
 import com.fhfelipefh.sandstorm.content.block.entity.MorphingFluidTransitionBlockEntity;
 import com.fhfelipefh.sandstorm.content.block.entity.MorphingMatrixCoreBlockEntity;
@@ -62,6 +63,8 @@ import com.fhfelipefh.sandstorm.content.block.entity.XpVacuumBlockEntity;
 import com.fhfelipefh.sandstorm.content.block.entity.SynapticRepairerBlockEntity;
 import com.fhfelipefh.sandstorm.content.block.entity.TectonicKineticPistonBlockEntity;
 import com.fhfelipefh.sandstorm.content.block.entity.NeuralOverdriveModuleBlockEntity;
+import com.fhfelipefh.sandstorm.content.defense.MobWardTracker;
+import com.fhfelipefh.sandstorm.content.defense.MobWardType;
 import com.fhfelipefh.sandstorm.content.fluid.RadioactiveSludgeBlock;
 import com.fhfelipefh.sandstorm.content.fluid.SandStormFluids;
 import com.fhfelipefh.sandstorm.content.fluid.SynapticFluidBlock;
@@ -80,6 +83,7 @@ import com.fhfelipefh.sandstorm.content.storage.QuantumNetworkCableBlock;
 import com.fhfelipefh.sandstorm.content.storage.QuantumNetworkControllerBlock;
 import com.fhfelipefh.sandstorm.content.storage.QuantumNetworkControllerBlockEntity;
 
+import com.fhfelipefh.sandstorm.content.item.MobWardEmitterItem;
 import com.fhfelipefh.sandstorm.content.item.SandStormItems;
 import com.fhfelipefh.sandstorm.core.SandStormMod;
 import net.fabricmc.fabric.api.transfer.v1.fluid.FluidStorage;
@@ -865,6 +869,54 @@ public class SandStormBlocks {
                     .sound(SoundType.NETHERITE_BLOCK)
                     .lightLevel(state -> state.getValue(ElectricFencePylonBlock.CONNECTED) ? 12 : (state.getValue(ElectricFencePylonBlock.LIT) ? 6 : 0))
                     .noOcclusion()));
+    public static final MobWardEmitterBlock SONIC_WALL_EMITTER = register("sonic_wall_emitter",
+            new MobWardEmitterBlock(BlockBehaviour.Properties.of()
+                    .setId(ResourceKey.create(Registries.BLOCK, SandStormMod.id("sonic_wall_emitter")))
+                    .mapColor(MapColor.COLOR_YELLOW)
+                    .strength(4.0f, 8.0f)
+                    .sound(SoundType.COPPER)
+                    .lightLevel(state -> state.getValue(MobWardEmitterBlock.ACTIVE) ? 9 : 0)
+                    .noOcclusion(), MobWardType.SONIC_WALL));
+    public static final MobWardEmitterBlock EXCLUSION_BEACON = register("exclusion_beacon",
+            new MobWardEmitterBlock(BlockBehaviour.Properties.of()
+                    .setId(ResourceKey.create(Registries.BLOCK, SandStormMod.id("exclusion_beacon")))
+                    .mapColor(MapColor.COLOR_ORANGE)
+                    .strength(4.0f, 8.0f)
+                    .sound(SoundType.COPPER)
+                    .lightLevel(state -> state.getValue(MobWardEmitterBlock.ACTIVE) ? 9 : 0)
+                    .noOcclusion(), MobWardType.EXCLUSION_BEACON));
+    public static final MobWardEmitterBlock PRESSURE_DOME_EMITTER = register("pressure_dome_emitter",
+            new MobWardEmitterBlock(BlockBehaviour.Properties.of()
+                    .setId(ResourceKey.create(Registries.BLOCK, SandStormMod.id("pressure_dome_emitter")))
+                    .mapColor(MapColor.COLOR_LIGHT_BLUE)
+                    .strength(4.0f, 8.0f)
+                    .sound(SoundType.COPPER)
+                    .lightLevel(state -> state.getValue(MobWardEmitterBlock.ACTIVE) ? 9 : 0)
+                    .noOcclusion(), MobWardType.PRESSURE_DOME));
+    public static final MobWardEmitterBlock SALT_IRON_FENCE_EMITTER = register("salt_iron_fence_emitter",
+            new MobWardEmitterBlock(BlockBehaviour.Properties.of()
+                    .setId(ResourceKey.create(Registries.BLOCK, SandStormMod.id("salt_iron_fence_emitter")))
+                    .mapColor(MapColor.SNOW)
+                    .strength(4.0f, 8.0f)
+                    .sound(SoundType.COPPER)
+                    .lightLevel(state -> state.getValue(MobWardEmitterBlock.ACTIVE) ? 9 : 0)
+                    .noOcclusion(), MobWardType.SALT_IRON_FENCE));
+    public static final MobWardEmitterBlock IONIC_PERIMETER_POST = register("ionic_perimeter_post",
+            new MobWardEmitterBlock(BlockBehaviour.Properties.of()
+                    .setId(ResourceKey.create(Registries.BLOCK, SandStormMod.id("ionic_perimeter_post")))
+                    .mapColor(MapColor.COLOR_PURPLE)
+                    .strength(4.0f, 8.0f)
+                    .sound(SoundType.COPPER)
+                    .lightLevel(state -> state.getValue(MobWardEmitterBlock.ACTIVE) ? 9 : 0)
+                    .noOcclusion(), MobWardType.IONIC_PERIMETER));
+    public static final MobWardEmitterBlock EMP_NET_EMITTER = register("emp_net_emitter",
+            new MobWardEmitterBlock(BlockBehaviour.Properties.of()
+                    .setId(ResourceKey.create(Registries.BLOCK, SandStormMod.id("emp_net_emitter")))
+                    .mapColor(MapColor.COLOR_CYAN)
+                    .strength(4.0f, 8.0f)
+                    .sound(SoundType.COPPER)
+                    .lightLevel(state -> state.getValue(MobWardEmitterBlock.ACTIVE) ? 9 : 0)
+                    .noOcclusion(), MobWardType.EMP_NET));
     public static final DeepCoreBoreholeBlock DEEP_CORE_BOREHOLE = register("deep_core_borehole",
             new DeepCoreBoreholeBlock(BlockBehaviour.Properties.of()
                     .setId(ResourceKey.create(Registries.BLOCK, SandStormMod.id("deep_core_borehole")))
@@ -1647,6 +1699,11 @@ public class SandStormBlocks {
             SandStormMod.id("acoustic_defense_pylon"),
             new BlockEntityType<>(AcousticDefensePylonBlockEntity::new, Set.of(ACOUSTIC_DEFENSE_PYLON))
     );
+    public static final BlockEntityType<MobWardEmitterBlockEntity> MOB_WARD_EMITTER_BE = Registry.register(
+            BuiltInRegistries.BLOCK_ENTITY_TYPE,
+            SandStormMod.id("sonic_wall_emitter"),
+            new BlockEntityType<>(MobWardEmitterBlockEntity::new, Set.of(SONIC_WALL_EMITTER, EXCLUSION_BEACON, PRESSURE_DOME_EMITTER, SALT_IRON_FENCE_EMITTER, IONIC_PERIMETER_POST, EMP_NET_EMITTER))
+    );
     public static final BlockEntityType<DeepCoreBoreholeBlockEntity> DEEP_CORE_BOREHOLE_BE = Registry.register(
             BuiltInRegistries.BLOCK_ENTITY_TYPE,
             SandStormMod.id("deep_core_borehole"),
@@ -1833,6 +1890,12 @@ public class SandStormBlocks {
         return register(path, block);
     }
 
+    public static MobWardEmitterBlock register(String path, MobWardEmitterBlock block) {
+        MobWardEmitterBlock registeredBlock = Registry.register(BuiltInRegistries.BLOCK, SandStormMod.id(path), block);
+        SandStormItems.register(path, new MobWardEmitterItem(registeredBlock, SandStormItems.properties(path).useBlockDescriptionPrefix()));
+        return registeredBlock;
+    }
+
     public static <T extends Block> T registerWithoutItem(String path, T block) {
         return Registry.register(BuiltInRegistries.BLOCK, SandStormMod.id(path), block);
     }
@@ -1847,6 +1910,7 @@ public class SandStormBlocks {
     }
 
     public static void initialize() {
+        MobWardTracker.initialize();
         RustMigrationManager.initialize();
         WirelessSolarReceiverManager.initialize();
         ThermalGeneratorManager.initialize();

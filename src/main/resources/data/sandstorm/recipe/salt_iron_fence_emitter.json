@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "pattern": [
+    "BIB",
+    "BMB",
+    "SES"
+  ],
+  "key": {
+    "B": "sandstorm:salt_bricks",
+    "I": "minecraft:iron_bars",
+    "M": "sandstorm:circuit_board",
+    "S": "sandstorm:scrap_metal",
+    "E": "sandstorm:electric_component"
+  },
+  "result": {
+    "count": 1,
+    "id": "sandstorm:salt_iron_fence_emitter"
+  }
+}

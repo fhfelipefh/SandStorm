@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "lit=false": {
+      "model": "sandstorm:block/pressure_dome_emitter"
+    },
+    "lit=true": {
+      "model": "sandstorm:block/pressure_dome_emitter_active"
+    }
+  }
+}

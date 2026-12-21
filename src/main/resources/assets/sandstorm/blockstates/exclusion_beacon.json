@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "lit=false": {
+      "model": "sandstorm:block/exclusion_beacon"
+    },
+    "lit=true": {
+      "model": "sandstorm:block/exclusion_beacon_active"
+    }
+  }
+}

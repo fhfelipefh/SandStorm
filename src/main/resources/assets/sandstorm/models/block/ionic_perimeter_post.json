@@ -1,0 +1,9 @@
+{
+  "parent": "minecraft:block/cube_bottom_top",
+  "textures": {
+    "particle": "sandstorm:block/ionic_perimeter_post_side",
+    "side": "sandstorm:block/ionic_perimeter_post_side",
+    "top": "sandstorm:block/ionic_perimeter_post_top",
+    "bottom": "sandstorm:block/mob_ward_emitter_bottom"
+  }
+}

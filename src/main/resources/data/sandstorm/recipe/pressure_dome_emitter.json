@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "pattern": [
+    "SGS",
+    "GMG",
+    "SES"
+  ],
+  "key": {
+    "S": "sandstorm:structural_plate",
+    "G": "minecraft:glass",
+    "M": "sandstorm:circuit_board",
+    "E": "sandstorm:electric_component"
+  },
+  "result": {
+    "count": 1,
+    "id": "sandstorm:pressure_dome_emitter"
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "lit=false": {
+      "model": "sandstorm:block/ionic_perimeter_post"
+    },
+    "lit=true": {
+      "model": "sandstorm:block/ionic_perimeter_post_active"
+    }
+  }
+}

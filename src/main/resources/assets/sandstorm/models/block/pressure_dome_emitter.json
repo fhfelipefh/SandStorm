@@ -1,0 +1,9 @@
+{
+  "parent": "minecraft:block/cube_bottom_top",
+  "textures": {
+    "particle": "sandstorm:block/pressure_dome_emitter_side",
+    "side": "sandstorm:block/pressure_dome_emitter_side",
+    "top": "sandstorm:block/pressure_dome_emitter_top",
+    "bottom": "sandstorm:block/mob_ward_emitter_bottom"
+  }
+}

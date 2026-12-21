@@ -1,0 +1,9 @@
+{
+  "parent": "minecraft:block/cube_bottom_top",
+  "textures": {
+    "particle": "sandstorm:block/salt_iron_fence_emitter_side_active",
+    "side": "sandstorm:block/salt_iron_fence_emitter_side_active",
+    "top": "sandstorm:block/salt_iron_fence_emitter_top",
+    "bottom": "sandstorm:block/mob_ward_emitter_bottom"
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "parent": "minecraft:block/cube_bottom_top",
+  "textures": {
+    "particle": "sandstorm:block/exclusion_beacon_side",
+    "side": "sandstorm:block/exclusion_beacon_side",
+    "top": "sandstorm:block/exclusion_beacon_top",
+    "bottom": "sandstorm:block/mob_ward_emitter_bottom"
+  }
+}

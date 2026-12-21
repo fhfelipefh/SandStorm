@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "pattern": [
+    " R ",
+    "CMC",
+    "SSS"
+  ],
+  "key": {
+    "R": "sandstorm:electric_component",
+    "C": "sandstorm:copper_coil",
+    "M": "sandstorm:circuit_board",
+    "S": "sandstorm:structural_plate"
+  },
+  "result": {
+    "count": 1,
+    "id": "sandstorm:exclusion_beacon"
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "lit=false": {
+      "model": "sandstorm:block/salt_iron_fence_emitter"
+    },
+    "lit=true": {
+      "model": "sandstorm:block/salt_iron_fence_emitter_active"
+    }
+  }
+}

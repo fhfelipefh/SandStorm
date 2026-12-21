@@ -595,6 +595,12 @@ public class SandStormItems {
                         entries.accept(SandStormBlocks.KINETIC_RAILGUN);
                         entries.accept(SandStormBlocks.ACOUSTIC_DEFENSE_PYLON);
                         entries.accept(SandStormBlocks.ELECTRIC_FENCE_PYLON);
+                        entries.accept(SandStormBlocks.SONIC_WALL_EMITTER);
+                        entries.accept(SandStormBlocks.EXCLUSION_BEACON);
+                        entries.accept(SandStormBlocks.PRESSURE_DOME_EMITTER);
+                        entries.accept(SandStormBlocks.SALT_IRON_FENCE_EMITTER);
+                        entries.accept(SandStormBlocks.IONIC_PERIMETER_POST);
+                        entries.accept(SandStormBlocks.EMP_NET_EMITTER);
                         entries.accept(SandStormBlocks.AUTONOMOUS_SONIC_TURRET);
                         entries.accept(KINETIC_SLUG);
                         entries.accept(SUPERCONDUCTOR_TOROID);
