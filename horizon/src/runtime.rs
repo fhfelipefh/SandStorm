@@ -190,3 +190,75 @@ impl BlockEntityPart for ChemicalRefineryPart {
         write_int(&mut fields.nbt, "progress", state.progress);
     }
 }
+
+pub struct HydroponicPart {
+    block: String,
+}
+
+impl HydroponicPart {
+    pub fn new() -> Self {
+        Self { block: "sandstorm:hydroponic_chamber".to_owned() }
+    }
+}
+
+#[mod_api::horizon_part]
+impl BlockPart for HydroponicPart {}
+
+#[mod_api::horizon_part]
+impl BlockEntityPart for HydroponicPart {
+    fn block_entity_ticks(&self, _: &dyn Host, event: &mut BlockEntityTicksEvent<'_>) {
+        if event.block == self.block {
+            event.ticks = true;
+        }
+    }
+
+    fn block_entity_tick(&self, host: &mut dyn ServerHost, event: &mut BlockEntityTickEvent<'_>) {
+        use crate::hydroponic as hydro;
+        let fields = &mut *event.entity;
+        if fields.items.len() <= hydro::BYPRODUCT_SLOT {
+            return;
+        }
+        let inside_dome = false;
+        let mut state = MachineState::new(hydro::MAX_PROGRESS);
+        state.energy = read_int(&fields.nbt, "energy");
+        state.progress = read_int(&fields.nbt, "progress");
+
+        let seed = describe(host, &fields.items[hydro::SEED_SLOT]);
+        let water = describe(host, &fields.items[hydro::WATER_SLOT]);
+        let nutrient = describe(host, &fields.items[hydro::NUTRIENT_SLOT]);
+        let harvest_slot = describe(host, &fields.items[hydro::HARVEST_SLOT]);
+        let byproduct_slot = describe(host, &fields.items[hydro::BYPRODUCT_SLOT]);
+        fn held(entry: &Option<(String, u32)>) -> Option<hydro::Held<'_>> {
+            entry.as_ref().map(|(item, count)| hydro::Held { item, count: *count })
+        }
+        let max_stack = |item: &str| {
+            Identifier::parse(item)
+                .ok()
+                .and_then(|id| host.item_key(&id))
+                .and_then(|key| host.max_stack_size(key))
+                .unwrap_or(64)
+        };
+        let can = hydro::can_process(
+            held(&seed), held(&water), held(&nutrient), held(&harvest_slot), held(&byproduct_slot),
+            inside_dome, max_stack,
+        );
+        let harvest = seed.as_ref().and_then(|(item, _)| hydro::harvest(item, inside_dome));
+        let byproduct = water.as_ref().map(|(item, _)| hydro::byproduct(item));
+
+        state.progress = hydro::effective_progress_step(state.progress > 0, inside_dome, state.progress, state.max_progress);
+        let outcome = state.tick(can, 1);
+        if outcome == TickOutcome::Completed {
+            if let (Some(harvest), Some(byproduct)) = (harvest, byproduct) {
+                for slot in [hydro::SEED_SLOT, hydro::WATER_SLOT, hydro::NUTRIENT_SLOT] {
+                    consume_input(&mut fields.items[slot], false);
+                }
+                let harvest_key = Identifier::parse(harvest.item).ok().and_then(|id| host.item_key(&id));
+                let byproduct_key = Identifier::parse(byproduct.item).ok().and_then(|id| host.item_key(&id));
+                deliver_output(&mut fields.items[hydro::HARVEST_SLOT], harvest_key, harvest.count);
+                deliver_output(&mut fields.items[hydro::BYPRODUCT_SLOT], byproduct_key, byproduct.count);
+            }
+        }
+        write_int(&mut fields.nbt, "energy", state.energy);
+        write_int(&mut fields.nbt, "progress", state.progress);
+    }
+}
