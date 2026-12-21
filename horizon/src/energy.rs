@@ -196,3 +196,67 @@ mod tests {
         assert_eq!(s.extract_energy(100), 25);
     }
 }
+
+#[cfg(test)]
+mod energy_storage_component_test {
+    use super::*;
+
+    #[test]
+    fn should_initialize_with_zero_stored_energy() {
+        let storage = EnergyStorage::with_transfer_rate(1000, 50).unwrap();
+        assert_eq!(storage.capacity(), 1000);
+        assert_eq!(storage.stored_energy(), 0);
+        assert!(storage.is_empty());
+        assert!(!storage.is_full());
+    }
+
+    #[test]
+    fn should_throw_when_capacity_is_negative() {
+        assert!(EnergyStorage::with_transfer_rate(-10, 50).is_err());
+    }
+
+    #[test]
+    fn should_receive_energy_within_rate_and_capacity() {
+        let mut storage = EnergyStorage::with_transfer_rate(100, 20).unwrap();
+        assert_eq!(storage.receive_energy(15), 15);
+        assert_eq!(storage.stored_energy(), 15);
+        assert_eq!(storage.receive_energy(30), 20);
+        assert_eq!(storage.stored_energy(), 35);
+    }
+
+    #[test]
+    fn should_not_exceed_capacity_on_receive() {
+        let mut storage = EnergyStorage::with_transfer_rate(50, 100).unwrap();
+        assert_eq!(storage.receive_energy(80), 50);
+        assert_eq!(storage.stored_energy(), 50);
+        assert!(storage.is_full());
+    }
+
+    #[test]
+    fn should_extract_energy_within_rate_and_available() {
+        let mut storage = EnergyStorage::with_transfer_rate(100, 50).unwrap();
+        storage.set_stored_energy(50);
+        assert_eq!(storage.extract_energy(20), 20);
+        assert_eq!(storage.stored_energy(), 30);
+        assert_eq!(storage.extract_energy(60), 30);
+        assert_eq!(storage.stored_energy(), 0);
+        assert!(storage.is_empty());
+    }
+
+    #[test]
+    fn should_transfer_energy_between_storages() {
+        let mut source = EnergyStorage::with_transfer_rate(100, 50).unwrap();
+        let mut target = EnergyStorage::with_transfer_rate(100, 50).unwrap();
+        source.set_stored_energy(80);
+        assert_eq!(source.transfer_to(&mut target, 40), 40);
+        assert_eq!(source.stored_energy(), 40);
+        assert_eq!(target.stored_energy(), 40);
+    }
+
+    #[test]
+    fn should_calculate_energy_ratio_correctly() {
+        let mut storage = EnergyStorage::with_transfer_rate(200, 100).unwrap();
+        storage.set_stored_energy(100);
+        assert!((storage.energy_ratio() - 0.5).abs() < 0.001);
+    }
+}
