@@ -97,7 +97,7 @@ class DesertMobEcosystemArchitectureTest {
     void versionMustMatchCurrentRelease() throws IOException {
         Path gradleProps = Path.of("gradle.properties");
         String content = Files.readString(gradleProps);
-        assertTrue(content.contains("version=1.19.129"), "gradle.properties must be 1.19.129");
+        assertTrue(content.contains("version=1.19.130"), "gradle.properties must be 1.19.130");
     }
 
     @Test
