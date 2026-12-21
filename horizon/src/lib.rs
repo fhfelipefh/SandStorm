@@ -10,6 +10,10 @@ mod wireless;
 mod thermal;
 #[allow(dead_code)]
 mod suit;
+#[allow(dead_code)]
+mod brackish;
+#[allow(dead_code)]
+mod vibration;
 mod machine;
 mod recipe;
 mod recipes_data;
