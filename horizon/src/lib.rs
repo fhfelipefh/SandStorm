@@ -18,6 +18,10 @@ mod vibration;
 mod radar;
 #[allow(dead_code)]
 mod seismic;
+#[allow(dead_code)]
+mod weather;
+#[allow(dead_code)]
+mod terraforming;
 mod machine;
 mod recipe;
 mod recipes_data;
