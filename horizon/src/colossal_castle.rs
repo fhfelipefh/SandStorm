@@ -189,6 +189,122 @@ pub fn south_gatehouse_towers(ox: i32, oy: i32, oz: i32) -> Vec<Placed> {
     out
 }
 
+pub fn south_gatehouse_body(ox: i32, oy: i32, oz: i32) -> Vec<Placed> {
+    let mut out = Vec::new();
+    for x in (ox - 4)..=(ox + 4) {
+        for z in (oz + 33)..=(oz + 39) {
+            for y in 1..=6 {
+                put(&mut out, [x, oy + y, z], "minecraft:air");
+            }
+            let outer = z == oz + 33 || z == oz + 39 || x == ox - 4 || x == ox + 4;
+            for y in 7..=16 {
+                let block = if outer {
+                    wall_block(x, oy + y, z)
+                } else if y == 7 || y == 16 {
+                    "minecraft:spruce_planks"
+                } else {
+                    "minecraft:air"
+                };
+                put(&mut out, [x, oy + y, z], block);
+            }
+            if outer {
+                put(&mut out, [x, oy + 17, z], "minecraft:stone_brick_wall");
+            }
+        }
+    }
+    for x in (ox - 3)..=(ox + 3) {
+        for y in 4..=6 {
+            put(&mut out, [x, oy + y, oz + 36], "minecraft:iron_bars");
+        }
+    }
+    for dz in 40..=46 {
+        let step_y = (oy - (dz - 39)).max(oy - 4);
+        for dx in -5i32..=5 {
+            put(&mut out, [ox + dx, step_y, oz + dz], "minecraft:stone_bricks");
+            if dx.abs() == 5 {
+                put(&mut out, [ox + dx, step_y + 1, oz + dz], "minecraft:stone_brick_wall");
+            }
+        }
+    }
+    put(&mut out, [ox - 2, oy + 8, oz + 35], "minecraft:chest");
+    out
+}
+
+pub fn outer_courtyard(ox: i32, oy: i32, oz: i32) -> Vec<Placed> {
+    let mut out = Vec::new();
+    let (well_x, well_z) = (ox, oz + 24);
+    for dx in -1..=1 {
+        for dz in -1..=1 {
+            let block = if dx == 0 && dz == 0 { "minecraft:water" } else { "minecraft:stone_brick_wall" };
+            put(&mut out, [well_x + dx, oy, well_z + dz], block);
+        }
+    }
+    for (px, pz) in [(-1, -1), (-1, 1), (1, -1), (1, 1)] {
+        put(&mut out, [well_x + px, oy + 1, well_z + pz], "minecraft:stone_brick_wall");
+        put(&mut out, [well_x + px, oy + 2, well_z + pz], "minecraft:stone_brick_wall");
+    }
+    for dx in -1..=1 {
+        for dz in -1..=1 {
+            put(&mut out, [well_x + dx, oy + 3, well_z + dz], "minecraft:spruce_slab");
+        }
+    }
+    put(&mut out, [well_x, oy + 2, well_z], "minecraft:lantern");
+    let (forge_x, forge_z) = (ox + 22, oz + 20);
+    put(&mut out, [forge_x, oy + 1, forge_z], "minecraft:blast_furnace");
+    put(&mut out, [forge_x + 1, oy + 1, forge_z], "minecraft:anvil");
+    put(&mut out, [forge_x - 1, oy + 1, forge_z], "minecraft:cauldron");
+    put(&mut out, [forge_x, oy + 1, forge_z + 1], "minecraft:campfire");
+    put(&mut out, [forge_x + 2, oy + 1, forge_z], "minecraft:chest");
+    let (stable_x, stable_z) = (ox - 22, oz + 20);
+    for dx in -3..=3 {
+        put(&mut out, [stable_x + dx, oy + 1, stable_z], "minecraft:spruce_fence");
+        put(&mut out, [stable_x + dx, oy + 1, stable_z + 4], "minecraft:spruce_fence");
+    }
+    for dz in 0..=4 {
+        put(&mut out, [stable_x - 3, oy + 1, stable_z + dz], "minecraft:spruce_fence");
+        put(&mut out, [stable_x + 3, oy + 1, stable_z + dz], "minecraft:spruce_fence");
+    }
+    put(&mut out, [stable_x - 1, oy + 1, stable_z + 1], "minecraft:hay_block");
+    put(&mut out, [stable_x - 1, oy + 2, stable_z + 1], "minecraft:hay_block");
+    put(&mut out, [stable_x + 1, oy + 1, stable_z + 1], "minecraft:cauldron");
+    out
+}
+
+pub fn keep_shell(ox: i32, oy: i32, oz: i32) -> Vec<Placed> {
+    let mut out = Vec::new();
+    let (min_x, max_x, min_z, max_z) = (ox - 18, ox + 18, oz - 22, oz + 12);
+    for x in min_x..=max_x {
+        for z in min_z..=max_z {
+            let edge = x == min_x || x == max_x || z == min_z || z == max_z;
+            for y in 1..=16 {
+                let gate = z == max_z && (x - ox).abs() <= 2 && y <= 5;
+                let block = if edge && !gate { wall_block(x, oy + y, z) } else { "minecraft:air" };
+                put(&mut out, [x, oy + y, z], block);
+            }
+            put(&mut out, [x, oy + 16, z], "minecraft:polished_andesite");
+            for y in 17..=28 {
+                let window = (y == 21 || y == 22) && ((x - ox) % 5 == 0 || (z - oz) % 5 == 0);
+                let block = if !edge {
+                    "minecraft:air"
+                } else if window {
+                    "minecraft:iron_bars"
+                } else {
+                    wall_block(x, oy + y, z)
+                };
+                put(&mut out, [x, oy + y, z], block);
+            }
+            put(&mut out, [x, oy + 28, z], "minecraft:stone_bricks");
+            if edge {
+                put(&mut out, [x, oy + 29, z], "minecraft:stone_brick_wall");
+                if (x + z) % 2 == 0 {
+                    put(&mut out, [x, oy + 30, z], "minecraft:stone_brick_wall");
+                }
+            }
+        }
+    }
+    out
+}
+
 #[cfg(test)]
 mod colossal_castle_generator_test {
     use super::*;
@@ -235,5 +351,26 @@ mod colossal_castle_generator_test {
         assert!(foundation_block(1, 2, 3).starts_with("minecraft:"));
         assert!(!outer_curtain_walls(0, 64, 0).is_empty());
         assert!(!south_gatehouse_towers(0, 64, 0).is_empty());
+    }
+
+    #[test]
+    fn gatehouse_body_has_chest_and_stairs() {
+        let g = south_gatehouse_body(0, 64, 0);
+        assert!(g.iter().any(|p| p.block == "minecraft:chest" && p.pos == [-2, 72, 35]));
+        assert!(g.iter().any(|p| p.pos[2] == 46 && p.block == "minecraft:stone_bricks"));
+    }
+
+    #[test]
+    fn courtyard_has_well_forge_and_stable() {
+        let c = outer_courtyard(0, 64, 0);
+        assert!(c.iter().any(|p| p.block == "minecraft:water" && p.pos == [0, 64, 24]));
+        assert!(c.iter().any(|p| p.block == "minecraft:blast_furnace"));
+        assert_eq!(c.iter().filter(|p| p.block == "minecraft:hay_block").count(), 2);
+    }
+
+    #[test]
+    fn keep_main_gate_is_open_on_south_face() {
+        let k = keep_shell(0, 64, 0);
+        assert!(k.iter().any(|p| p.pos == [0, 65, 12] && p.block == "minecraft:air"));
     }
 }
