@@ -44,6 +44,8 @@ mod player_suit_saved_data;
 #[allow(dead_code)]
 mod suit_survival;
 mod combat_rebalance;
+#[allow(dead_code)]
+mod specs;
 mod machine;
 mod recipe;
 mod recipes_data;

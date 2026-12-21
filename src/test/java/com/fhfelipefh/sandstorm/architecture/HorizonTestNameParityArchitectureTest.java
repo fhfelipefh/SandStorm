@@ -43,7 +43,13 @@ class HorizonTestNameParityArchitectureTest {
             "IonSandstormTest",
             "SandStormConfigTest",
             "SuitUpgradeTest",
-            "SuitSurvivalHandlerTest"
+            "SuitSurvivalHandlerTest",
+            "DroneDockBlockTest",
+            "AssemblyBayBlockTest",
+            "SonicCannonItemTest",
+            "HeavyPlasmaCannonTest",
+            "EmpBlasterItemTest",
+            "AtmosphericAnalyzerItemTest"
     );
 
     @Test
