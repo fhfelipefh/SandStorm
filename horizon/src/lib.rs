@@ -46,6 +46,8 @@ mod suit_survival;
 mod combat_rebalance;
 #[allow(dead_code)]
 mod specs;
+#[allow(dead_code)]
+mod thermal_generator;
 mod machine;
 mod recipe;
 mod recipes_data;

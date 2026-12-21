@@ -53,7 +53,8 @@ class HorizonTestNameParityArchitectureTest {
             "ThumperBlockTest",
             "BrackishWaterBottleItemTest",
             "PotableWaterBottleItemTest",
-            "SpaceRationItemTest"
+            "SpaceRationItemTest",
+            "ThermalGeneratorTest"
     );
 
     @Test
