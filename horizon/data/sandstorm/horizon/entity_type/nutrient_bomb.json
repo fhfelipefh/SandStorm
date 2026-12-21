@@ -1,0 +1,5 @@
+{
+  "template": "minecraft:snowball",
+  "item": "sandstorm:nutrient_bomb",
+  "damage": 0.0
+}

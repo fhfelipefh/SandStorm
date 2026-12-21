@@ -1,0 +1,32 @@
+{
+  "template": "minecraft:stone",
+  "properties": {
+    "hardness": 3.5,
+    "explosion_resistance": 6.0,
+    "map_color": 23,
+    "sounds": "minecraft:iron_block",
+    "occludes": false
+  },
+  "state_properties": {
+    "facing": {
+      "type": "enum",
+      "values": [
+        "north",
+        "east",
+        "south",
+        "west"
+      ]
+    },
+    "occupied": {
+      "type": "boolean"
+    },
+    "powered": {
+      "type": "boolean"
+    }
+  },
+  "default_state": {
+    "facing": "north",
+    "occupied": "false",
+    "powered": "false"
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "template": "minecraft:stone",
+  "properties": {
+    "hardness": 3.0,
+    "explosion_resistance": 5.0,
+    "map_color": 16,
+    "sounds": "minecraft:amethyst_block",
+    "requires_tool": true,
+    "random_ticks": true
+  }
+}

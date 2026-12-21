@@ -1,0 +1,10 @@
+{
+  "template": "minecraft:oak_fence",
+  "properties": {
+    "hardness": 1.5,
+    "explosion_resistance": 1.5,
+    "map_color": 23,
+    "sounds": "minecraft:glass",
+    "occludes": false
+  }
+}

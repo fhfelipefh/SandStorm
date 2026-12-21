@@ -1,0 +1,18 @@
+{
+  "template": "minecraft:stone",
+  "properties": {
+    "hardness": 1.5,
+    "explosion_resistance": 3.0,
+    "map_color": 8,
+    "sounds": "minecraft:white_wool",
+    "occludes": false
+  },
+  "state_properties": {
+    "active": {
+      "type": "boolean"
+    }
+  },
+  "default_state": {
+    "active": "false"
+  }
+}

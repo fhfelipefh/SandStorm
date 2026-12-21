@@ -1,0 +1,23 @@
+{
+  "template": "minecraft:stone",
+  "properties": {
+    "hardness": 15.0,
+    "explosion_resistance": 100.0,
+    "map_color": 21,
+    "sounds": "minecraft:copper_grate",
+    "requires_tool": true
+  },
+  "state_properties": {
+    "rust": {
+      "type": "enum",
+      "values": [
+        "0",
+        "1",
+        "2"
+      ]
+    }
+  },
+  "default_state": {
+    "rust": "0"
+  }
+}

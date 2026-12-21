@@ -1,0 +1,21 @@
+{
+  "template": "minecraft:stone",
+  "state_properties": {
+    "stage": {
+      "type": "enum",
+      "values": [
+        "0",
+        "1",
+        "2",
+        "3",
+        "4"
+      ]
+    }
+  },
+  "default_state": {
+    "stage": "0"
+  },
+  "properties": {
+    "occludes": false
+  }
+}

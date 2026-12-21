@@ -1,0 +1,495 @@
+import json
+import re
+import shutil
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+JAVA = ROOT / "src" / "main" / "java" / "com" / "fhfelipefh" / "sandstorm" / "content"
+RES = ROOT / "src" / "main" / "resources"
+HZ = ROOT / "horizon"
+NS = "sandstorm"
+
+MAP_COLORS = {
+    "NONE": 0, "GRASS": 1, "SAND": 2, "WOOL": 3, "FIRE": 4, "ICE": 5, "METAL": 6, "PLANT": 7,
+    "SNOW": 8, "CLAY": 9, "DIRT": 10, "STONE": 11, "WATER": 12, "WOOD": 13, "QUARTZ": 14,
+    "COLOR_ORANGE": 15, "COLOR_MAGENTA": 16, "COLOR_LIGHT_BLUE": 17, "COLOR_YELLOW": 18,
+    "COLOR_LIGHT_GREEN": 19, "COLOR_PINK": 20, "COLOR_GRAY": 21, "COLOR_LIGHT_GRAY": 22,
+    "COLOR_CYAN": 23, "COLOR_PURPLE": 24, "COLOR_BLUE": 25, "COLOR_BROWN": 26,
+    "COLOR_GREEN": 27, "COLOR_RED": 28, "COLOR_BLACK": 29, "GOLD": 30, "DIAMOND": 31,
+    "LAPIS": 32, "EMERALD": 33, "PODZOL": 34, "NETHER": 35, "TERRACOTTA_WHITE": 36,
+    "TERRACOTTA_ORANGE": 37, "TERRACOTTA_MAGENTA": 38, "TERRACOTTA_LIGHT_BLUE": 39,
+    "TERRACOTTA_YELLOW": 40, "TERRACOTTA_LIGHT_GREEN": 41, "TERRACOTTA_PINK": 42,
+    "TERRACOTTA_GRAY": 43, "TERRACOTTA_LIGHT_GRAY": 44, "TERRACOTTA_CYAN": 45,
+    "TERRACOTTA_PURPLE": 46, "TERRACOTTA_BLUE": 47, "TERRACOTTA_BROWN": 48,
+    "TERRACOTTA_GREEN": 49, "TERRACOTTA_RED": 50, "TERRACOTTA_BLACK": 51,
+    "CRIMSON_NYLIUM": 52, "CRIMSON_STEM": 53, "CRIMSON_HYPHAE": 54, "WARPED_NYLIUM": 55,
+    "WARPED_STEM": 56, "WARPED_HYPHAE": 57, "WARPED_WART_BLOCK": 58, "DEEPSLATE": 59,
+    "RAW_IRON": 60, "GLOW_LICHEN": 61,
+}
+
+SOUND_BLOCKS = {
+    "STONE": "stone", "DEEPSLATE": "deepslate", "NETHERITE_BLOCK": "netherite_block",
+    "METAL": "iron_block", "COPPER": "copper_block", "GLASS": "glass", "WOOD": "oak_planks",
+    "SAND": "sand", "GRAVEL": "gravel", "GRASS": "grass_block", "WOOL": "white_wool",
+    "AMETHYST": "amethyst_block", "HEAVY_CORE": "heavy_core", "BONE_BLOCK": "bone_block",
+    "CHAIN": "chain", "LANTERN": "lantern", "ANCIENT_DEBRIS": "ancient_debris",
+    "DEEPSLATE_BRICKS": "deepslate_bricks", "DEEPSLATE_TILES": "deepslate_tiles",
+    "TUFF": "tuff", "CALCITE": "calcite", "SLIME_BLOCK": "slime_block",
+    "HONEY_BLOCK": "honey_block", "SNOW": "snow_block", "NETHERRACK": "netherrack",
+    "BASALT": "basalt", "SCAFFOLDING": "scaffolding", "LADDER": "ladder", "CROP": "wheat",
+    "MOSS": "moss_block", "AZALEA": "azalea", "ROOTS": "hanging_roots", "VINE": "vine",
+    "SWEET_BERRY_BUSH": "sweet_berry_bush", "BAMBOO": "bamboo", "CORAL_BLOCK": "tube_coral_block",
+    "COPPER_BULB": "copper_bulb", "COPPER_GRATE": "copper_grate", "TRIAL_SPAWNER": "trial_spawner",
+    "VAULT": "vault", "SPONGE": "sponge", "WET_GRASS": "seagrass", "SOUL_SAND": "soul_sand",
+    "SOUL_SOIL": "soul_soil", "MUD": "mud", "MUD_BRICKS": "mud_bricks", "PACKED_MUD": "packed_mud",
+    "FROGLIGHT": "ochre_froglight", "SHROOMLIGHT": "shroomlight", "NETHER_BRICKS": "nether_bricks",
+    "LODESTONE": "lodestone", "WART_BLOCK": "nether_wart_block", "ANVIL": "anvil",
+    "POWDER_SNOW": "powder_snow", "DRIPSTONE_BLOCK": "dripstone_block",
+    "POINTED_DRIPSTONE": "pointed_dripstone", "CHERRY_WOOD": "cherry_planks",
+    "BAMBOO_WOOD": "bamboo_planks", "NETHER_WOOD": "crimson_planks", "FUNGUS": "crimson_fungus",
+    "GLOW_LICHEN": "glow_lichen", "SCULK": "sculk", "SCULK_CATALYST": "sculk_catalyst",
+    "SCULK_SENSOR": "sculk_sensor", "SCULK_SHRIEKER": "sculk_shrieker", "SMALL_AMETHYST_BUD": "small_amethyst_bud",
+    "MEDIUM_AMETHYST_BUD": "medium_amethyst_bud", "LARGE_AMETHYST_BUD": "large_amethyst_bud",
+    "AMETHYST_CLUSTER": "amethyst_cluster", "CANDLE": "candle", "RESIN": "resin_block",
+    "IRON": "iron_block", "WEEPING_VINES": "weeping_vines", "TWISTING_VINES": "twisting_vines",
+    "FROG_SPAWN": "frogspawn", "FROGSPAWN": "frogspawn", "STEM": "pumpkin_stem",
+    "NETHER_SPROUTS": "nether_sprouts", "NETHER_GOLD_ORE": "nether_gold_ore", "NYLIUM": "crimson_nylium",
+    "HANGING_ROOTS": "hanging_roots", "ROOTED_DIRT": "rooted_dirt", "SPORE_BLOSSOM": "spore_blossom",
+    "BIG_DRIPLEAF": "big_dripleaf", "SMALL_DRIPLEAF": "small_dripleaf", "CAVE_VINES": "cave_vines",
+    "FLOWERING_AZALEA": "flowering_azalea", "MOSS_CARPET": "moss_carpet", "COBWEB": "cobweb",
+    "HARD_CRYSTAL": "amethyst_block", "DECORATED_POT": "decorated_pot",
+    "DECORATED_POT_CRACKED": "decorated_pot", "PALE_HANGING_MOSS": "pale_hanging_moss",
+}
+
+STAIRS = {"facing": {"north", "south", "east", "west"}, "half": {"top", "bottom"},
+          "shape": {"straight", "inner_left", "inner_right", "outer_left", "outer_right"},
+          "waterlogged": {"true", "false"}}
+SLAB = {"type": {"top", "bottom", "double"}, "waterlogged": {"true", "false"}}
+SIDES = {s: {"true", "false"} for s in ("north", "east", "south", "west")}
+PANE = {**SIDES, "waterlogged": {"true", "false"}}
+WALL = {"up": {"true", "false"}, "north": {"none", "low", "tall"}, "east": {"none", "low", "tall"},
+        "south": {"none", "low", "tall"}, "west": {"none", "low", "tall"},
+        "waterlogged": {"true", "false"}}
+GATE = {"facing": {"north", "south", "east", "west"}, "in_wall": {"true", "false"},
+        "open": {"true", "false"}, "powered": {"true", "false"}}
+DOOR = {"facing": {"north", "south", "east", "west"}, "half": {"upper", "lower"},
+        "hinge": {"left", "right"}, "open": {"true", "false"}, "powered": {"true", "false"}}
+TRAPDOOR = {"facing": {"north", "south", "east", "west"}, "half": {"top", "bottom"},
+            "open": {"true", "false"}, "powered": {"true", "false"}, "waterlogged": {"true", "false"}}
+PILLAR = {"axis": {"x", "y", "z"}}
+
+NAMED_TEMPLATES = [
+    (re.compile(r"_stairs$"), "minecraft:stone_stairs", STAIRS),
+    (re.compile(r"_slab$"), "minecraft:stone_slab", SLAB),
+    (re.compile(r"_wall$"), "minecraft:cobblestone_wall", WALL),
+    (re.compile(r"_fence_gate$"), "minecraft:oak_fence_gate", GATE),
+    (re.compile(r"_fence$"), "minecraft:oak_fence", PANE),
+    (re.compile(r"_trapdoor$"), "minecraft:iron_trapdoor", TRAPDOOR),
+    (re.compile(r"_door$"), "minecraft:iron_door", DOOR),
+    (re.compile(r"_pane$"), "minecraft:glass_pane", PANE),
+]
+
+CLASS_TEMPLATES = {
+    "StairBlock": ("minecraft:stone_stairs", STAIRS),
+    "SlabBlock": ("minecraft:stone_slab", SLAB),
+    "WallBlock": ("minecraft:cobblestone_wall", WALL),
+    "RotatedPillarBlock": ("minecraft:basalt", PILLAR),
+}
+
+FLUID_BLOCK_CLASSES = set()
+FLUIDS = {"radioactive_sludge": {"sprite": "sandstorm:block/radioactive_sludge_still"}, "synaptic_fluid": {"sprite": "sandstorm:block/synaptic_fluid_still"}}
+THROWN_ITEMS = {"nutrient_bomb": "nutrient_bomb", "stun_grenade": "stun_grenade", "smoke_grenade": "smoke_grenade", "paralytic_toxin_dart": "paralytic_toxin_dart", "fiberglass_spear": "fiberglass_spear", "mini_nuke_projectile": "mini_nuke"}
+
+
+def matching_paren(text, start):
+    depth = 0
+    i = start
+    in_str = False
+    while i < len(text):
+        c = text[i]
+        if in_str:
+            if c == "\\":
+                i += 1
+            elif c == '"':
+                in_str = False
+        elif c == '"':
+            in_str = True
+        elif c == "(":
+            depth += 1
+        elif c == ")":
+            depth -= 1
+            if depth == 0:
+                return i
+        i += 1
+    raise ValueError("unbalanced")
+
+
+def register_calls(text):
+    calls = []
+    for m in re.finditer(r'=\s*register(?:Legacy)?\(\s*"([a-z0-9_]+)"\s*,', text):
+        open_idx = text.index("(", m.start())
+        close_idx = matching_paren(text, open_idx)
+        calls.append((m.group(1), text[m.end():close_idx]))
+    return calls
+
+
+def parse_blocks():
+    text = (JAVA / "block" / "SandStormBlocks.java").read_text(encoding="utf-8")
+    blocks = {}
+    for name, body in register_calls(text):
+        cls = re.search(r"new\s+([A-Za-z0-9_]+)\s*\(", body)
+        blocks[name] = {"class": cls.group(1) if cls else "Block", "body": body}
+    return blocks
+
+
+def parse_items():
+    text = (JAVA / "item" / "SandStormItems.java").read_text(encoding="utf-8")
+    items = {}
+    for name, body in register_calls(text):
+        cls = re.search(r"new\s+([A-Za-z0-9_]+)\s*\(", body)
+        items[name] = {"class": cls.group(1) if cls else "Item", "body": body}
+    return items
+
+
+def block_properties(body):
+    props = {}
+    m = re.search(r"\.strength\(\s*(-?[0-9.]+)f?\s*(?:,\s*(-?[0-9.]+)f?)?\s*\)", body)
+    if m:
+        hardness = float(m.group(1))
+        props["hardness"] = hardness
+        props["explosion_resistance"] = float(m.group(2)) if m.group(2) else hardness
+    if re.search(r"\.instabreak\(\)", body):
+        props["hardness"] = 0.0
+        props["explosion_resistance"] = 0.0
+    m = re.search(r"MapColor\.([A-Z_]+)", body)
+    if m and m.group(1) in MAP_COLORS:
+        props["map_color"] = MAP_COLORS[m.group(1)]
+    m = re.search(r"SoundType\.([A-Z_]+)", body)
+    if m and m.group(1) in SOUND_BLOCKS:
+        props["sounds"] = "minecraft:" + SOUND_BLOCKS[m.group(1)]
+    m = re.search(r"\.lightLevel\(\s*\w+\s*->\s*(\d+)\s*\)", body)
+    if m:
+        props["light"] = min(15, int(m.group(1)))
+    if "requiresCorrectToolForDrops" in body:
+        props["requires_tool"] = True
+    m = re.search(r"\.friction\(\s*([0-9.]+)f?\s*\)", body)
+    if m:
+        props["friction"] = float(m.group(1))
+    return props
+
+
+def blockstate_properties(name):
+    path = RES / "assets" / NS / "blockstates" / f"{name}.json"
+    if not path.exists():
+        return {}
+    data = json.loads(path.read_text(encoding="utf-8"))
+    found = {}
+
+    def add(prop, value):
+        found.setdefault(prop, [])
+        value = str(value).lower() if isinstance(value, bool) else str(value)
+        for v in value.split("|"):
+            if v not in found[prop]:
+                found[prop].append(v)
+
+    for key in data.get("variants", {}):
+        for part in key.split(","):
+            if "=" in part:
+                prop, value = part.split("=", 1)
+                add(prop, value)
+
+    def walk_when(cond):
+        if isinstance(cond, dict):
+            for k, v in cond.items():
+                if k in ("OR", "AND"):
+                    for sub in v:
+                        walk_when(sub)
+                else:
+                    add(k, v)
+
+    for part in data.get("multipart", []):
+        walk_when(part.get("when"))
+    return found
+
+
+def choose_template(name, cls, observed):
+    candidates = []
+    if cls in CLASS_TEMPLATES:
+        candidates.append(CLASS_TEMPLATES[cls])
+    for pattern, template, domain in NAMED_TEMPLATES:
+        if pattern.search(name):
+            candidates.append((template, domain))
+    for template, domain in candidates:
+        if all(p in domain and set(vals) <= domain[p] for p, vals in observed.items() if p in domain):
+            conflict = [p for p in observed if p in domain and not set(observed[p]) <= domain[p]]
+            if not conflict:
+                return template, domain
+    return "minecraft:stone", {}
+
+
+def declare_state_properties(observed, template_domain):
+    declared = {}
+    defaults = {}
+    for prop, values in observed.items():
+        if prop in template_domain:
+            continue
+        if set(values) <= {"true", "false"}:
+            declared[prop] = {"type": "boolean"}
+            defaults[prop] = "false"
+        else:
+            ordered = sorted(values, key=lambda v: (not v.lstrip("-").isdigit(), int(v) if v.lstrip("-").isdigit() else 0, v != "north", v))
+            declared[prop] = {"type": "enum", "values": ordered}
+            defaults[prop] = ordered[0]
+    return declared, defaults
+
+
+def build_block(name, info):
+    observed = blockstate_properties(name)
+    template, domain = choose_template(name, info["class"], observed)
+    declared, defaults = declare_state_properties(observed, domain)
+    body = info["body"]
+    decl = {"template": template}
+    props = block_properties(body)
+    if props:
+        decl["properties"] = props
+    if declared:
+        decl["state_properties"] = declared
+        decl["default_state"] = defaults
+    extra = {}
+    if "noOcclusion" in body:
+        extra["occludes"] = False
+    if "randomTicks" in body:
+        extra["random_ticks"] = True
+    if extra:
+        decl.setdefault("properties", {}).update(extra)
+    if "noCollision" in body:
+        decl["collision_shapes"] = {"default": []}
+    return decl
+
+
+def build_item(name, info):
+    body = info["body"]
+    decl = {"template": "minecraft:stick"}
+    m = re.search(r"Rarity\.([A-Z]+)", body)
+    if m:
+        decl["rarity"] = m.group(1).lower()
+    m = re.search(r"\.stacksTo\(\s*(\d+)\s*\)", body)
+    if m:
+        decl["max_stack_size"] = max(1, min(99, int(m.group(1))))
+    m = re.search(r"\.durability\(\s*(\d+)\s*\)", body)
+    if m:
+        decl["max_stack_size"] = 1
+        decl["components"] = {"minecraft:max_damage": int(m.group(1))}
+    return decl
+
+
+def parse_entities():
+    text = (JAVA / "entity" / "SandStormEntities.java").read_text(encoding="utf-8")
+    pattern = re.compile(
+        r'Registry\.register\(\s*BuiltInRegistries\.ENTITY_TYPE,\s*SandStormMod\.id\("([a-z0-9_]+)"\),\s*'
+        r'EntityType\.Builder\.(?:<[^>]*>)?of\((\w+)::new,\s*MobCategory\.(\w+)\)(.*?)\.build\(', re.S)
+    files = {p.stem: p for p in (JAVA / "entity").rglob("*.java")}
+    entities = {}
+    for m in pattern.finditer(text):
+        name, cls, category, chain = m.groups()
+        source = files[cls].read_text(encoding="utf-8")
+        base = re.search(r"class\s+" + cls + r"\s+extends\s+([\w.]+)", source).group(1)
+        size = re.search(r"\.sized\(([\d.]+)f?,\s*([\d.]+)f?\)", chain)
+        entities[name] = {
+            "class": cls, "category": category, "base": base,
+            "width": float(size.group(1)) if size else None,
+            "height": float(size.group(2)) if size else None,
+        }
+    return entities
+
+
+def build_entity(name, info, item_names):
+    if info["base"] == "ThrowableItemProjectile":
+        item = THROWN_ITEMS.get(name)
+        if item is None or item not in item_names:
+            return None
+        return {"template": "minecraft:snowball", "item": f"{NS}:{item}", "damage": 0.0}
+    if info["base"] == "Entity":
+        return None
+    template = "minecraft:wolf" if info["base"] == "TamableAnimal" else "minecraft:zombie"
+    decl = {"template": template}
+    if info["width"] and info["height"]:
+        decl["width"] = info["width"]
+        decl["height"] = info["height"]
+    return decl
+
+
+def spawn_egg_entity(body):
+    m = re.search(r"SandStormEntities\.([A-Z_]+)", body)
+    return m.group(1).lower() if m else None
+
+
+def write_json(path, data):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+
+
+def sync_tree(src, dst):
+    if dst.exists():
+        shutil.rmtree(dst)
+    shutil.copytree(src, dst)
+
+
+def generate():
+    blocks = parse_blocks()
+    items = parse_items()
+    decl_root = HZ / "data" / NS / "horizon"
+    if decl_root.exists():
+        shutil.rmtree(decl_root)
+    skipped = []
+    block_count = 0
+    for name, info in sorted(blocks.items()):
+        if info["class"] in FLUID_BLOCK_CLASSES:
+            skipped.append(f"block:{name} (fluid)")
+            continue
+        write_json(decl_root / "block" / f"{name}.json", build_block(name, info))
+        block_count += 1
+    entities = parse_entities()
+    item_names = set(items)
+    declared_entities = set()
+    for name, info in sorted(entities.items()):
+        decl = build_entity(name, info, item_names)
+        if decl is None:
+            skipped.append(f"entity:{name} (needs native code: {info['base']})")
+            continue
+        write_json(decl_root / "entity_type" / f"{name}.json", decl)
+        declared_entities.add(name)
+    for name, decl in FLUIDS.items():
+        write_json(decl_root / "fluid" / f"{name}.json", {**decl, "world": {}})
+    item_count = 0
+    for name, info in sorted(items.items()):
+        if name in blocks:
+            continue
+        if info["class"] == "BucketItem":
+            skipped.append(f"item:{name} (declared by its fluid)")
+            continue
+        if info["class"] == "SpawnEggItem":
+            target = spawn_egg_entity(info["body"])
+            if target in declared_entities:
+                write_json(decl_root / "item" / f"{name}.json", {
+                    "template": "minecraft:pig_spawn_egg",
+                    "components": {"minecraft:entity_data": {"id": f"{NS}:{target}"}},
+                })
+                item_count += 1
+            else:
+                skipped.append(f"item:{name} (entity {target} not declared)")
+            continue
+        write_json(decl_root / "item" / f"{name}.json", build_item(name, info))
+        item_count += 1
+    return block_count, item_count, skipped
+
+
+TAG_ONLY_NAMESPACES = ("minecraft", "c")
+SKIPPED_DATA_DIRS = ("horizon", "loot_tables")
+
+
+def sync_resources():
+    sync_tree(RES / "assets" / NS, HZ / "assets" / NS)
+    data_dst = HZ / "data"
+    for sub in (NS, "minecraft", "c"):
+        src = RES / "data" / sub
+        if not src.exists():
+            continue
+        for child in src.iterdir():
+            target = data_dst / sub / child.name
+            if child.name in SKIPPED_DATA_DIRS:
+                continue
+            if sub in TAG_ONLY_NAMESPACES and child.name != "tags":
+                continue
+            if target.exists():
+                shutil.rmtree(target) if target.is_dir() else target.unlink()
+            if child.is_dir():
+                shutil.copytree(child, target)
+            else:
+                target.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(child, target)
+
+
+def declared_ids():
+    root = HZ / "data" / NS / "horizon"
+    names = {}
+    for kind in ("block", "item", "fluid", "entity_type"):
+        folder = root / kind
+        names[kind] = {p.stem for p in folder.glob("*.json")} if folder.exists() else set()
+    names["item"] |= {f"{fluid}_bucket" for fluid in names["fluid"]}
+    return names
+
+
+def prune_tag_values(values, allowed):
+    kept = []
+    dropped = []
+    for value in values:
+        ident = value["id"] if isinstance(value, dict) else value
+        if ident.startswith(f"{NS}:") and ident.split(":", 1)[1] not in allowed:
+            dropped.append(ident)
+        else:
+            kept.append(value)
+    return kept, dropped
+
+
+def sanitize_tags(names):
+    dropped_report = []
+    allowed_by_kind = {
+        "block": names["block"],
+        "item": names["item"] | names["block"],
+        "fluid": names["fluid"],
+        "entity_type": names["entity_type"],
+    }
+    for tag_file in HZ.glob("data/*/tags/**/*.json"):
+        kind = tag_file.relative_to(HZ / "data").parts[2]
+        if kind not in allowed_by_kind:
+            continue
+        data = json.loads(tag_file.read_text(encoding="utf-8"))
+        kept, dropped = prune_tag_values(data.get("values", []), allowed_by_kind[kind])
+        if dropped:
+            data["values"] = kept
+            write_json(tag_file, data)
+            dropped_report.extend(f"tag {tag_file.relative_to(HZ)}: {d}" for d in dropped)
+    return dropped_report
+
+
+def referenced_ids(node):
+    if isinstance(node, str):
+        if node.startswith(f"{NS}:"):
+            yield node.split(":", 1)[1]
+    elif isinstance(node, dict):
+        for value in node.values():
+            yield from referenced_ids(value)
+    elif isinstance(node, list):
+        for value in node:
+            yield from referenced_ids(value)
+
+
+def sanitize_recipes(names):
+    allowed = names["item"] | names["block"]
+    dropped = []
+    for recipe in sorted((HZ / "data" / NS / "recipe").glob("*.json")):
+        data = json.loads(recipe.read_text(encoding="utf-8"))
+        missing = sorted(i for i in set(referenced_ids(data)) if i not in allowed)
+        if missing:
+            recipe.unlink()
+            dropped.append(f"recipe {recipe.name}: {', '.join(missing)}")
+    return dropped
+
+
+def main():
+    blocks, items, skipped = generate()
+    sync_resources()
+    names = declared_ids()
+    dropped = sanitize_tags(names) + sanitize_recipes(names)
+    print(f"blocks={blocks} items={items} skipped={len(skipped)} dropped={len(dropped)}")
+    for line in skipped:
+        print("  skipped", line)
+    for line in dropped:
+        print("  dropped", line)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

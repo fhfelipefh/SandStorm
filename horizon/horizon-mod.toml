@@ -1,0 +1,11 @@
+id = "sandstorm"
+name = "SandStorm"
+version = "0.1.0"
+description = "Desert survival with sci-fi machines, sandworms, cyborgs and orbital tech. Horizon edition of the SandStorm Fabric mod."
+authors = ["fhfelipefh"]
+license = "CC0-1.0"
+homepage = "https://github.com/fhfelipefh/SandStorm"
+issues = "https://github.com/fhfelipefh/SandStorm/issues"
+api = "0.2"
+side = "both"
+capabilities = ["registries"]

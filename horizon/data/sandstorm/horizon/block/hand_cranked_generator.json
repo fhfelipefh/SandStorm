@@ -1,0 +1,29 @@
+{
+  "template": "minecraft:stone",
+  "properties": {
+    "hardness": 2.0,
+    "explosion_resistance": 2.0,
+    "map_color": 21,
+    "sounds": "minecraft:copper_block",
+    "requires_tool": true,
+    "occludes": false
+  },
+  "state_properties": {
+    "active": {
+      "type": "boolean"
+    },
+    "stage": {
+      "type": "enum",
+      "values": [
+        "0",
+        "1",
+        "2",
+        "3"
+      ]
+    }
+  },
+  "default_state": {
+    "active": "false",
+    "stage": "0"
+  }
+}

@@ -1,0 +1,5 @@
+{
+  "template": "minecraft:snowball",
+  "item": "sandstorm:mini_nuke",
+  "damage": 0.0
+}

@@ -1,0 +1,14 @@
+{
+  "template": "minecraft:stone",
+  "properties": {
+    "hardness": 0.4,
+    "explosion_resistance": 0.4,
+    "map_color": 17,
+    "sounds": "minecraft:white_wool",
+    "light": 15,
+    "occludes": false
+  },
+  "collision_shapes": {
+    "default": []
+  }
+}

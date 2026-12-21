@@ -1,0 +1,10 @@
+{
+  "template": "minecraft:basalt",
+  "properties": {
+    "hardness": 8.0,
+    "explosion_resistance": 45.0,
+    "map_color": 21,
+    "sounds": "minecraft:heavy_core",
+    "requires_tool": true
+  }
+}

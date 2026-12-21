@@ -1,0 +1,9 @@
+{
+  "template": "minecraft:basalt",
+  "properties": {
+    "hardness": 2.0,
+    "explosion_resistance": 3.0,
+    "map_color": 26,
+    "sounds": "minecraft:oak_planks"
+  }
+}
