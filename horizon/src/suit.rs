@@ -65,6 +65,10 @@ impl SuitPower {
         false
     }
 
+    pub fn set_capacity(&mut self, capacity: i64) {
+        let _ = self.energy.set_capacity(capacity);
+    }
+
     pub fn capacity_tier(&self) -> i32 {
         self.capacity_tier
     }

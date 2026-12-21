@@ -37,6 +37,8 @@ mod metrics;
 mod ion_sandstorm;
 #[allow(dead_code)]
 mod config;
+#[allow(dead_code)]
+mod suit_upgrade;
 mod machine;
 mod recipe;
 mod recipes_data;
