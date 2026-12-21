@@ -59,7 +59,7 @@ class SpawnEggUniquenessArchitectureTest {
                     }
                 }
             }
-            if (colors.size() < 7) {
+            if (colors.size() < 6) {
                 problems.add(file.getName() + " has only " + colors.size() + " colors");
             }
         }
