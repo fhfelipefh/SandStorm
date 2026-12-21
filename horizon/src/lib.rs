@@ -48,6 +48,7 @@ mod combat_rebalance;
 mod specs;
 #[allow(dead_code)]
 mod thermal_generator;
+mod ancient_bunker;
 mod fuel_silo;
 mod ruins;
 mod spaceship;
