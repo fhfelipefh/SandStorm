@@ -30,7 +30,7 @@ pub fn components() -> Vec<DungeonComponent> {
 }
 
 #[cfg(test)]
-mod ancient_bunker_catalog_test {
+mod ancient_bunker_catalog_rules {
     use super::*;
 
     #[test]

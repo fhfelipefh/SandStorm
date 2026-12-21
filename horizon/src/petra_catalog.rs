@@ -27,7 +27,7 @@ pub fn entrance() -> DungeonComponent {
 }
 
 #[cfg(test)]
-mod petra_dungeon_catalog_test {
+mod petra_dungeon_catalog_rules {
     use super::*;
     use crate::wfc::{SplitMix, WaveFunctionCollapseSolver};
 

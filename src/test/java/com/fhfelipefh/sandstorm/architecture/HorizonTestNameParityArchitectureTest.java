@@ -27,6 +27,8 @@ class HorizonTestNameParityArchitectureTest {
 
     private static final Set<String> EXPECTED_COMPLETE = Set.of(
             "EnergyStorageComponentTest",
+            "MountainCliffDetectorTest",
+            "WaveFunctionCollapseSolverTest",
             "RecipeProcessorComponentTest",
             "ThermalComponentTest",
             "SuitPowerComponentTest",

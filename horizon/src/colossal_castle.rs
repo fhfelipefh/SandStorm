@@ -404,7 +404,7 @@ pub fn generate_all(ox: i32, oy: i32, oz: i32) -> Vec<Placed> {
 }
 
 #[cfg(test)]
-mod colossal_castle_generator_test {
+mod colossal_castle_generator_rules {
     use super::*;
 
     #[test]

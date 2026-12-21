@@ -137,7 +137,7 @@ pub fn dungeon_origin_offset(outward: Facing, grid_width: i32, grid_depth: i32) 
 }
 
 #[cfg(test)]
-mod petra_cliff_dungeon_test {
+mod petra_cliff_dungeon_rules {
     use super::*;
 
     #[test]

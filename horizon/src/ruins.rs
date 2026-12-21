@@ -265,7 +265,7 @@ fn place_floors(host: &mut dyn ServerHost, target: [i32; 2], xz: [i32; 2], spec:
 }
 
 #[cfg(test)]
-mod abandoned_outpost_generator_test {
+mod abandoned_outpost_generator_rules {
     use super::*;
 
     #[test]

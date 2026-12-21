@@ -47,7 +47,7 @@ pub fn silo_cells() -> Vec<Cell> {
 }
 
 #[cfg(test)]
-mod fuel_silo_generator_test {
+mod fuel_silo_generator_rules {
     use super::*;
 
     #[test]

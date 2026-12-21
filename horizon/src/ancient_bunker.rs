@@ -81,7 +81,7 @@ pub fn bunker_cells() -> Vec<Cell> {
 }
 
 #[cfg(test)]
-mod ancient_bunker_generator_test {
+mod ancient_bunker_generator_rules {
     use super::*;
 
     #[test]

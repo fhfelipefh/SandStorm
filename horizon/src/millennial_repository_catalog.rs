@@ -30,7 +30,7 @@ pub fn entrance() -> DungeonComponent {
 }
 
 #[cfg(test)]
-mod millennial_repository_catalog_test {
+mod millennial_repository_catalog_rules {
     use super::*;
     use crate::wfc::{SplitMix, WaveFunctionCollapseSolver};
 

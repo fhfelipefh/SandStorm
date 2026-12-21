@@ -86,7 +86,7 @@ pub fn facing_for(direction: DungeonDirection) -> &'static str {
 }
 
 #[cfg(test)]
-mod ancient_bunker_complex_dungeon_test {
+mod ancient_bunker_complex_dungeon_rules {
     use super::*;
     use crate::bunker_catalog;
 

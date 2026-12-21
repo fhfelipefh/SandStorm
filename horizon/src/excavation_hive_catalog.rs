@@ -36,7 +36,7 @@ pub fn entrance() -> DungeonComponent {
 }
 
 #[cfg(test)]
-mod excavation_hive_catalog_test {
+mod excavation_hive_catalog_rules {
     use super::*;
     use crate::wfc::{SplitMix, WaveFunctionCollapseSolver};
 

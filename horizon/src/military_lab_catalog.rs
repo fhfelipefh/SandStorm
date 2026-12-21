@@ -32,7 +32,7 @@ pub fn entrance() -> DungeonComponent {
 }
 
 #[cfg(test)]
-mod military_lab_catalog_test {
+mod military_lab_catalog_rules {
     use super::*;
     use crate::wfc::{SplitMix, WaveFunctionCollapseSolver};
 

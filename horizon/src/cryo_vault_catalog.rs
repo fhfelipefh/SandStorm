@@ -29,7 +29,7 @@ pub fn entrance() -> DungeonComponent {
 }
 
 #[cfg(test)]
-mod cryo_vault_catalog_test {
+mod cryo_vault_catalog_rules {
     use super::*;
     use crate::wfc::{SplitMix, WaveFunctionCollapseSolver};
 

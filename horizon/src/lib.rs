@@ -51,6 +51,7 @@ mod thermal_generator;
 mod ancient_bunker;
 mod bunker_catalog;
 mod wfc;
+mod mountain_cliff;
 mod petra_facade;
 mod dungeon_shell;
 mod petra_catalog;
