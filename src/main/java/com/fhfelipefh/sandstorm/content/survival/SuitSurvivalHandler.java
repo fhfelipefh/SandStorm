@@ -55,6 +55,8 @@ public class SuitSurvivalHandler {
     private static final Map<UUID, LastSyncState> LAST_SYNC_MAP = new ConcurrentHashMap<>();
     private static final Map<UUID, Integer> PROPELLANT_TICKS_MAP = new ConcurrentHashMap<>();
     private static final Map<UUID, PlayerThermalCache> THERMAL_CACHE_MAP = new ConcurrentHashMap<>();
+    private static final int THERMAL_RECOMPUTE_INTERVAL_TICKS = 10;
+    private static final int SUIT_PERSIST_INTERVAL_TICKS = 100;
     private static MinecraftServer currentServer;
 
     public static void initialize() {
@@ -136,8 +138,7 @@ public class SuitSurvivalHandler {
         BlockPos pos = player.blockPosition();
         PlayerThermalCache cachedThermal = THERMAL_CACHE_MAP.get(player.getUUID());
         boolean recomputeThermal = cachedThermal == null
-                || !pos.equals(cachedThermal.pos())
-                || (player.tickCount - cachedThermal.tick() >= 10);
+                || (player.tickCount - cachedThermal.tick() >= THERMAL_RECOMPUTE_INTERVAL_TICKS);
 
         boolean sheltered;
         double localHeatBonus;
@@ -213,7 +214,7 @@ public class SuitSurvivalHandler {
         boolean energyStateChanged = last == null || last.energy != currentEnergy;
         boolean shouldSync = last == null
                 || (player.tickCount - last.tick >= 20)
-                || Math.abs(currentEnergy - last.energy) >= 5
+                || Math.abs(currentEnergy - last.energy) >= Math.max(5L, currentCapacity / 200L)
                 || (energyStateChanged && (currentEnergy == 0 || currentEnergy == currentCapacity))
                 || Math.abs(currentTemp - last.temperature) >= 0.1
                 || armorCount != last.armorCount;
@@ -229,9 +230,12 @@ public class SuitSurvivalHandler {
                             armorCount
                     )
             );
-            MinecraftServer server = player.level().getServer();
-            if (server != null) {
-                PlayerSuitSavedData.get(server).setSuitData(player.getUUID(), currentEnergy, currentTemp);
+        }
+
+        if (player.tickCount % SUIT_PERSIST_INTERVAL_TICKS == 0) {
+            MinecraftServer persistServer = player.level().getServer();
+            if (persistServer != null) {
+                PlayerSuitSavedData.get(persistServer).setSuitData(player.getUUID(), currentEnergy, currentTemp);
             }
             updatePlayerSuitTags(player, currentEnergy, currentTemp);
         }

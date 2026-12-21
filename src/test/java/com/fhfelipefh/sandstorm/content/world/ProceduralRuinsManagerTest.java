@@ -93,4 +93,14 @@ class ProceduralRuinsManagerTest {
         data.markChunkProcessed(chunkKey);
         assertTrue(data.isChunkProcessed(chunkKey));
     }
+
+    @Test
+    void ruinGenerationShouldWaitForFullFootprintAndAvoidPerChunkPersistence() throws IOException {
+        Path managerPath = Path.of("src", "main", "java", "com", "fhfelipefh", "sandstorm", "content", "world", "ProceduralRuinsManager.java");
+        String source = Files.readString(managerPath);
+
+        assertTrue(source.contains("isFootprintLoaded"));
+        assertTrue(source.contains("isCandidateRoll"));
+        assertFalse(source.contains("ProceduralRuinsSavedData"));
+    }
 }

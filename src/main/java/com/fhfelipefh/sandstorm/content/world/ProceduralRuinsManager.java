@@ -35,7 +35,13 @@ public class ProceduralRuinsManager {
     public static final int CRYO_VAULT_RARITY = 280;
     public static final int PETRA_DUNGEON_RARITY = 240;
 
-    private record PendingRuin(ServerLevel level, BlockPos origin, int surfaceY, int ruinType, int gridWidth, int gridDepth, int floors) {}
+    private static final int MAX_PENDING_RUINS = 64;
+    private static final long PENDING_EXPIRY_TICKS = 24000L;
+    private static final int PROCESS_INTERVAL_TICKS = 5;
+    private static final int DUNGEON_FOOTPRINT_CHUNKS = 4;
+    private static final int SURFACE_FOOTPRINT_CHUNKS = 2;
+
+    private record PendingRuin(ServerLevel level, BlockPos origin, int surfaceY, int ruinType, int gridWidth, int gridDepth, int floors, long queuedTick) {}
     private static final Queue<PendingRuin> PENDING_RUINS = new ConcurrentLinkedQueue<>();
 
     public static void initialize() {
@@ -48,28 +54,22 @@ public class ProceduralRuinsManager {
                 return;
             }
 
-            ProceduralRuinsSavedData data = ProceduralRuinsSavedData.get(level.getServer());
             long chunkKey = pos.pack();
-            if (data.isChunkProcessed(chunkKey)) {
+            long hash = hash64(chunkKey ^ level.getSeed());
+            long roll = Math.abs(hash);
+            if (!isCandidateRoll(roll)) {
                 return;
             }
-            data.markChunkProcessed(chunkKey);
 
             BlockPos samplePos = pos.getBlockAt(8, 64, 8);
             if (!level.getBiome(samplePos).is(Biomes.DESERT) || SpaceshipLandingManager.isNearSpaceship(samplePos)) {
                 return;
             }
 
-            long seed = level.getSeed();
-            long hash = hash64(chunkKey ^ seed);
-            long roll = Math.abs(hash);
-
             if (roll % PETRA_DUNGEON_RARITY == 0) {
                 MountainCliffDetector.CliffSite site = MountainCliffDetector.findSuitableCliff(level, chunk, 23, 27, 35, 10);
                 if (site != null) {
-                    level.getServer().execute(() -> {
-                        PENDING_RUINS.add(new PendingRuin(level, site.entranceOrigin(), site.cliffHeight(), 9, 5, 5, site.outwardFacing().get2DDataValue()));
-                    });
+                    enqueue(level, site.entranceOrigin(), site.cliffHeight(), 9, 5, 5, site.outwardFacing().get2DDataValue());
                     return;
                 }
             }
@@ -81,94 +81,125 @@ public class ProceduralRuinsManager {
                 int gridWidth = 4 + (int) (Math.abs(hash >>> 24) % 3);
                 int gridDepth = 4 + (int) (Math.abs(hash >>> 28) % 3);
                 BlockPos origin = new BlockPos(samplePos.getX(), dungeonY, samplePos.getZ());
-                level.getServer().execute(() -> {
-                    PENDING_RUINS.add(new PendingRuin(level, origin, surfaceY, 6, gridWidth, gridDepth, floors));
-                });
+                enqueue(level, origin, surfaceY, 6, gridWidth, gridDepth, floors);
             } else if (roll % CRYO_VAULT_RARITY == 0) {
                 int dungeonY = -48 - (int) (Math.abs(hash >>> 15) % 10);
                 int floors = 3 + (int) (Math.abs(hash >>> 19) % 2);
                 int gridWidth = 4 + (int) (Math.abs(hash >>> 23) % 3);
                 int gridDepth = 4 + (int) (Math.abs(hash >>> 27) % 3);
                 BlockPos origin = new BlockPos(samplePos.getX(), dungeonY, samplePos.getZ());
-                level.getServer().execute(() -> {
-                    PENDING_RUINS.add(new PendingRuin(level, origin, surfaceY, 8, gridWidth, gridDepth, floors));
-                });
+                enqueue(level, origin, surfaceY, 8, gridWidth, gridDepth, floors);
             } else if (roll % MULTIFLOOR_DUNGEON_RARITY == 0) {
                 int dungeonY = -28 - (int) (Math.abs(hash >>> 18) % 15);
                 int floors = 2 + (int) (Math.abs(hash >>> 22) % 3);
                 int gridWidth = 3 + (int) (Math.abs(hash >>> 26) % 3);
                 int gridDepth = 3 + (int) (Math.abs(hash >>> 30) % 3);
                 BlockPos origin = new BlockPos(samplePos.getX(), dungeonY, samplePos.getZ());
-                level.getServer().execute(() -> {
-                    PENDING_RUINS.add(new PendingRuin(level, origin, surfaceY, 5, gridWidth, gridDepth, floors));
-                });
+                enqueue(level, origin, surfaceY, 5, gridWidth, gridDepth, floors);
             } else if (roll % EXCAVATION_HIVE_RARITY == 0) {
                 int dungeonY = -35 - (int) (Math.abs(hash >>> 17) % 15);
                 int floors = 3 + (int) (Math.abs(hash >>> 21) % 2);
                 int gridWidth = 4 + (int) (Math.abs(hash >>> 25) % 2);
                 int gridDepth = 4 + (int) (Math.abs(hash >>> 29) % 2);
                 BlockPos origin = new BlockPos(samplePos.getX(), dungeonY, samplePos.getZ());
-                level.getServer().execute(() -> {
-                    PENDING_RUINS.add(new PendingRuin(level, origin, surfaceY, 7, gridWidth, gridDepth, floors));
-                });
+                enqueue(level, origin, surfaceY, 7, gridWidth, gridDepth, floors);
             } else if (roll % COMPLEX_DUNGEON_RARITY == 0) {
                 int dungeonY = -52 + (int) (Math.abs(hash >>> 20) % 33);
                 int gridWidth = 3 + (int) (Math.abs(hash >>> 26) % 4);
                 int gridDepth = 3 + (int) (Math.abs(hash >>> 30) % 4);
                 BlockPos origin = new BlockPos(samplePos.getX(), dungeonY, samplePos.getZ());
-                level.getServer().execute(() -> {
-                    PENDING_RUINS.add(new PendingRuin(level, origin, surfaceY, 4, gridWidth, gridDepth, 0));
-                });
+                enqueue(level, origin, surfaceY, 4, gridWidth, gridDepth, 0);
             } else if (roll % OUTPOST_RARITY == 0 && surfaceY >= 72) {
                 if (surfaceY > level.getMinY() + 15) {
                     BlockPos origin = new BlockPos(samplePos.getX(), surfaceY, samplePos.getZ());
-                    level.getServer().execute(() -> {
-                        PENDING_RUINS.add(new PendingRuin(level, origin, surfaceY, 1, 0, 0, 0));
-                    });
+                    enqueue(level, origin, surfaceY, 1, 0, 0, 0);
                 }
             } else if (roll % BUNKER_RARITY == 0) {
                 int bunkerY = -15 + (int) (Math.abs(hash >>> 16) % 45);
                 BlockPos origin = new BlockPos(samplePos.getX(), bunkerY, samplePos.getZ());
-                level.getServer().execute(() -> {
-                    PENDING_RUINS.add(new PendingRuin(level, origin, surfaceY, 2, 0, 0, 0));
-                });
+                enqueue(level, origin, surfaceY, 2, 0, 0, 0);
             }
         });
 
         ServerTickEvents.END_SERVER_TICK.register(server -> {
-            if (PENDING_RUINS.isEmpty()) {
+            if (PENDING_RUINS.isEmpty() || server.getTickCount() % PROCESS_INTERVAL_TICKS != 0) {
                 return;
             }
-            int processed = 0;
             Iterator<PendingRuin> it = PENDING_RUINS.iterator();
-            while (it.hasNext() && processed < 1) {
+            while (it.hasNext()) {
                 PendingRuin ruin = it.next();
-                if (ruin.level().isLoaded(ruin.origin())) {
+                if (ruin.level().getServer() != server
+                        || ruin.level().getGameTime() - ruin.queuedTick() > PENDING_EXPIRY_TICKS) {
                     it.remove();
-                    processed++;
-                    if (ruin.ruinType() == 1) {
-                        AbandonedOutpostGenerator.generate(ruin.level(), ruin.origin());
-                    } else if (ruin.ruinType() == 2) {
-                        AncientBunkerGenerator.generate(ruin.level(), ruin.origin());
-                    } else if (ruin.ruinType() == 4) {
-                        AncientBunkerComplexDungeon.generate(ruin.level(), ruin.origin(), ruin.gridWidth(), ruin.gridDepth());
-                    } else if (ruin.ruinType() == 5) {
-                        MillennialRepositoryDungeon.generate(ruin.level(), ruin.origin(), ruin.floors(), ruin.gridWidth(), ruin.gridDepth());
-                    } else if (ruin.ruinType() == 6) {
-                        AbandonedMilitaryLabDungeon.generate(ruin.level(), ruin.origin(), ruin.floors(), ruin.gridWidth(), ruin.gridDepth());
-                    } else if (ruin.ruinType() == 7) {
-                        AbandonedExcavationHiveDungeon.generate(ruin.level(), ruin.origin(), ruin.floors(), ruin.gridWidth(), ruin.gridDepth());
-                    } else if (ruin.ruinType() == 8) {
-                        SubglacialCryoVaultDungeon.generate(ruin.level(), ruin.origin(), ruin.floors(), ruin.gridWidth(), ruin.gridDepth());
-                    } else if (ruin.ruinType() == 9) {
-                        Direction facing = Direction.from2DDataValue(ruin.floors());
-                        PetraCliffDungeon.generate(ruin.level(), ruin.origin(), facing, ruin.gridWidth(), ruin.gridDepth());
-                    } else {
-                        FuelSiloGenerator.generate(ruin.level(), ruin.origin(), ruin.surfaceY());
-                    }
+                    continue;
                 }
+                if (!ruin.level().isLoaded(ruin.origin()) || !isFootprintLoaded(ruin)) {
+                    continue;
+                }
+                it.remove();
+                generate(ruin);
+                return;
             }
         });
+    }
+
+    private static boolean isCandidateRoll(long roll) {
+        return roll % PETRA_DUNGEON_RARITY == 0
+                || roll % MILITARY_LAB_RARITY == 0
+                || roll % CRYO_VAULT_RARITY == 0
+                || roll % MULTIFLOOR_DUNGEON_RARITY == 0
+                || roll % EXCAVATION_HIVE_RARITY == 0
+                || roll % COMPLEX_DUNGEON_RARITY == 0
+                || roll % OUTPOST_RARITY == 0
+                || roll % BUNKER_RARITY == 0;
+    }
+
+    private static void enqueue(ServerLevel level, BlockPos origin, int surfaceY, int ruinType, int gridWidth, int gridDepth, int floors) {
+        level.getServer().execute(() -> {
+            while (PENDING_RUINS.size() >= MAX_PENDING_RUINS) {
+                PENDING_RUINS.poll();
+            }
+            PENDING_RUINS.add(new PendingRuin(level, origin, surfaceY, ruinType, gridWidth, gridDepth, floors, level.getGameTime()));
+        });
+    }
+
+    private static boolean isFootprintLoaded(PendingRuin ruin) {
+        int radius = ruin.ruinType() == 1 || ruin.ruinType() == 2 || ruin.ruinType() == 3
+                ? SURFACE_FOOTPRINT_CHUNKS
+                : DUNGEON_FOOTPRINT_CHUNKS;
+        int centerX = ruin.origin().getX() >> 4;
+        int centerZ = ruin.origin().getZ() >> 4;
+        for (int cx = centerX - radius; cx <= centerX + radius; cx++) {
+            for (int cz = centerZ - radius; cz <= centerZ + radius; cz++) {
+                if (!ruin.level().hasChunk(cx, cz)) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    private static void generate(PendingRuin ruin) {
+        if (ruin.ruinType() == 1) {
+            AbandonedOutpostGenerator.generate(ruin.level(), ruin.origin());
+        } else if (ruin.ruinType() == 2) {
+            AncientBunkerGenerator.generate(ruin.level(), ruin.origin());
+        } else if (ruin.ruinType() == 4) {
+            AncientBunkerComplexDungeon.generate(ruin.level(), ruin.origin(), ruin.gridWidth(), ruin.gridDepth());
+        } else if (ruin.ruinType() == 5) {
+            MillennialRepositoryDungeon.generate(ruin.level(), ruin.origin(), ruin.floors(), ruin.gridWidth(), ruin.gridDepth());
+        } else if (ruin.ruinType() == 6) {
+            AbandonedMilitaryLabDungeon.generate(ruin.level(), ruin.origin(), ruin.floors(), ruin.gridWidth(), ruin.gridDepth());
+        } else if (ruin.ruinType() == 7) {
+            AbandonedExcavationHiveDungeon.generate(ruin.level(), ruin.origin(), ruin.floors(), ruin.gridWidth(), ruin.gridDepth());
+        } else if (ruin.ruinType() == 8) {
+            SubglacialCryoVaultDungeon.generate(ruin.level(), ruin.origin(), ruin.floors(), ruin.gridWidth(), ruin.gridDepth());
+        } else if (ruin.ruinType() == 9) {
+            Direction facing = Direction.from2DDataValue(ruin.floors());
+            PetraCliffDungeon.generate(ruin.level(), ruin.origin(), facing, ruin.gridWidth(), ruin.gridDepth());
+        } else {
+            FuelSiloGenerator.generate(ruin.level(), ruin.origin(), ruin.surfaceY());
+        }
     }
 
     public static void clear() {
