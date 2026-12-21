@@ -48,12 +48,13 @@ mod combat_rebalance;
 mod specs;
 #[allow(dead_code)]
 mod thermal_generator;
+mod spaceship;
 mod machine;
 mod recipe;
 mod recipes_data;
 mod runtime;
 
-use mod_api::{self, Hooks, RegistrationContext, Registrar};
+use mod_api::{self, ChunkLoadEvent, Hooks, RegistrationContext, Registrar, ServerHost};
 use runtime::{ChemicalRefineryPart, DesalinationPart, HydroponicPart, MachineConfig, MachinePart};
 
 const MACHINES: &[MachineConfig] = &[
@@ -67,6 +68,10 @@ struct SandStorm;
 
 #[mod_api::horizon_mod]
 impl Hooks for SandStorm {
+    fn chunk_load(&self, host: &mut dyn ServerHost, event: &mut ChunkLoadEvent<'_>) {
+        spaceship::on_chunk_load(host, event);
+    }
+
     fn register(&self, r: &mut dyn Registrar, _: &RegistrationContext) {
         for config in MACHINES {
             let kind = r.block_entity_type(config.name).blocks(&[config.name]).build();
