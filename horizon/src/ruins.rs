@@ -39,13 +39,51 @@ pub fn is_candidate_roll(roll: u64) -> bool {
     .any(|rarity| roll % rarity == 0)
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RuinKind {
+    Petra,
+    MilitaryLab,
+    CryoVault,
+    MultifloorRepository,
+    ExcavationHive,
+    ComplexBunker,
+    Outpost,
+    Bunker,
+    None,
+}
+
+pub fn java_roll(hash: u64) -> u64 {
+    (hash as i64).wrapping_abs() as u64
+}
+
+pub fn ruin_kind(roll: u64, surface_y: i32) -> RuinKind {
+    if roll % PETRA_DUNGEON_RARITY == 0 {
+        RuinKind::Petra
+    } else if roll % MILITARY_LAB_RARITY == 0 {
+        RuinKind::MilitaryLab
+    } else if roll % CRYO_VAULT_RARITY == 0 {
+        RuinKind::CryoVault
+    } else if roll % MULTIFLOOR_DUNGEON_RARITY == 0 {
+        RuinKind::MultifloorRepository
+    } else if roll % EXCAVATION_HIVE_RARITY == 0 {
+        RuinKind::ExcavationHive
+    } else if roll % COMPLEX_DUNGEON_RARITY == 0 {
+        RuinKind::ComplexBunker
+    } else if roll % OUTPOST_RARITY == 0 && surface_y >= OUTPOST_MIN_SURFACE {
+        RuinKind::Outpost
+    } else if roll % BUNKER_RARITY == 0 {
+        RuinKind::Bunker
+    } else {
+        RuinKind::None
+    }
+}
+
+pub fn bunker_y(hash: u64) -> i32 {
+    -15 + ((hash >> 16) % 45) as i32
+}
+
 pub fn takes_outpost(roll: u64) -> bool {
-    roll % MILITARY_LAB_RARITY != 0
-        && roll % CRYO_VAULT_RARITY != 0
-        && roll % MULTIFLOOR_DUNGEON_RARITY != 0
-        && roll % EXCAVATION_HIVE_RARITY != 0
-        && roll % COMPLEX_DUNGEON_RARITY != 0
-        && roll % OUTPOST_RARITY == 0
+    ruin_kind(roll, OUTPOST_MIN_SURFACE) == RuinKind::Outpost
 }
 
 pub fn bury_depth(x: i32, z: i32) -> i32 {
@@ -121,6 +159,24 @@ fn resolve(host: &mut dyn ServerHost, palette: &mut Vec<BlockState>, names: &mut
     Some((palette.len() - 1) as u32)
 }
 
+fn place_cells(host: &mut dyn ServerHost, chunk: [i32; 2], center: [i32; 3], cells: &[Cell]) {
+    let mut palette = Vec::new();
+    let mut names = Vec::new();
+    let mut runs = Vec::new();
+    for cell in cells {
+        let pos = [center[0] + cell.offset[0], center[1] + cell.offset[1], center[2] + cell.offset[2]];
+        if chunk_of(pos) != chunk {
+            continue;
+        }
+        if let Some(index) = resolve(host, &mut palette, &mut names, cell.block) {
+            runs.push(BlockRun { x: pos[0], z: pos[2], y: pos[1], height: 1, surface: None, block: index, only: None });
+        }
+    }
+    if !runs.is_empty() {
+        let _ = host.edit_blocks("minecraft:overworld", &BlockEdit { palette, filters: Vec::new(), runs });
+    }
+}
+
 pub fn on_chunk_load(host: &mut dyn ServerHost, event: &mut ChunkLoadEvent<'_>) {
     if event.dimension != "minecraft:overworld" || !event.new {
         return;
@@ -129,8 +185,9 @@ pub fn on_chunk_load(host: &mut dyn ServerHost, event: &mut ChunkLoadEvent<'_>) 
     if cx * cx + cz * cz < MIN_CHUNK_DISTANCE_SQUARED {
         return;
     }
-    let roll = hash64(pack_chunk(cx, cz));
-    if !is_candidate_roll(roll) || !takes_outpost(roll) {
+    let hash = hash64(pack_chunk(cx, cz));
+    let roll = java_roll(hash);
+    if !is_candidate_roll(roll) {
         return;
     }
     let sample_x = cx * 16 + 8;
@@ -141,34 +198,22 @@ pub fn on_chunk_load(host: &mut dyn ServerHost, event: &mut ChunkLoadEvent<'_>) 
     let Some(surface_y) = heights.first().copied().flatten() else {
         return;
     };
-    if surface_y < OUTPOST_MIN_SURFACE {
-        return;
-    }
-    let center = [sample_x, surface_y - bury_depth(sample_x, sample_z) - 5, sample_z];
-    let mut palette = Vec::new();
-    let mut names = Vec::new();
-    let mut runs = Vec::new();
-    for cell in outpost_cells(roll) {
-        let pos = [center[0] + cell.offset[0], center[1] + cell.offset[1], center[2] + cell.offset[2]];
-        if chunk_of(pos) != event.chunk {
-            continue;
+    match ruin_kind(roll, surface_y) {
+        RuinKind::Outpost => {
+            let roof_y = surface_y - bury_depth(sample_x, sample_z);
+            let center = [sample_x, roof_y - 5, sample_z];
+            place_cells(host, event.chunk, center, &outpost_cells(roll));
+            let caps: Vec<Cell> = (-5..=5)
+                .flat_map(|dx| (-5..=5).flat_map(move |dz| (1..=(surface_y - roof_y)).map(move |h| Cell { offset: [dx, h + 5, dz], block: "minecraft:sand" })))
+                .collect();
+            place_cells(host, event.chunk, center, &caps);
         }
-        if let Some(index) = resolve(host, &mut palette, &mut names, cell.block) {
-            runs.push(BlockRun { x: pos[0], z: pos[2], y: pos[1], height: 1, surface: None, block: index, only: None });
+        RuinKind::Bunker => {
+            let center = [sample_x, bunker_y(hash), sample_z];
+            place_cells(host, event.chunk, center, &crate::ancient_bunker::bunker_cells());
         }
+        _ => {}
     }
-    let roof_y = surface_y - bury_depth(sample_x, sample_z);
-    if let Some(sand) = resolve(host, &mut palette, &mut names, "minecraft:sand") {
-        for dx in -5..=5 {
-            for dz in -5..=5 {
-                runs.push(BlockRun { x: sample_x + dx, z: sample_z + dz, y: roof_y + 1, height: (surface_y - roof_y).max(0) as u32, surface: None, block: sand, only: None });
-            }
-        }
-    }
-    if runs.is_empty() {
-        return;
-    }
-    let _ = host.edit_blocks("minecraft:overworld", &BlockEdit { palette, filters: Vec::new(), runs });
 }
 
 #[cfg(test)]
@@ -207,5 +252,22 @@ mod abandoned_outpost_generator_test {
     fn only_outpost_rolls_are_taken() {
         assert!(takes_outpost(OUTPOST_RARITY));
         assert!(!takes_outpost(MILITARY_LAB_RARITY));
+    }
+
+    #[test]
+    fn kinds_follow_java_priority() {
+        assert_eq!(ruin_kind(PETRA_DUNGEON_RARITY, 80), RuinKind::Petra);
+        assert_eq!(ruin_kind(OUTPOST_RARITY, 80), RuinKind::Outpost);
+        assert_eq!(ruin_kind(OUTPOST_RARITY, 60), RuinKind::None);
+        assert_eq!(ruin_kind(BUNKER_RARITY, 80), RuinKind::Bunker);
+        assert_eq!(ruin_kind(7, 80), RuinKind::None);
+    }
+
+    #[test]
+    fn bunker_depth_stays_in_range() {
+        for seed in 0..500u64 {
+            let y = bunker_y(hash64(seed));
+            assert!((-15..30).contains(&y));
+        }
     }
 }
