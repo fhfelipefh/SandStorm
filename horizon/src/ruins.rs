@@ -177,11 +177,21 @@ fn place_cells(host: &mut dyn ServerHost, chunk: [i32; 2], center: [i32; 3], cel
     }
 }
 
+pub const NEIGHBOR_RADIUS: i32 = 3;
+
 pub fn on_chunk_load(host: &mut dyn ServerHost, event: &mut ChunkLoadEvent<'_>) {
     if event.dimension != "minecraft:overworld" || !event.new {
         return;
     }
-    let [cx, cz] = event.chunk;
+    for dx in -NEIGHBOR_RADIUS..=NEIGHBOR_RADIUS {
+        for dz in -NEIGHBOR_RADIUS..=NEIGHBOR_RADIUS {
+            place_ruin_portion(host, event.chunk, [event.chunk[0] + dx, event.chunk[1] + dz]);
+        }
+    }
+}
+
+fn place_ruin_portion(host: &mut dyn ServerHost, target: [i32; 2], origin_chunk: [i32; 2]) {
+    let [cx, cz] = origin_chunk;
     if cx * cx + cz * cz < MIN_CHUNK_DISTANCE_SQUARED {
         return;
     }
@@ -202,15 +212,22 @@ pub fn on_chunk_load(host: &mut dyn ServerHost, event: &mut ChunkLoadEvent<'_>) 
         RuinKind::Outpost => {
             let roof_y = surface_y - bury_depth(sample_x, sample_z);
             let center = [sample_x, roof_y - 5, sample_z];
-            place_cells(host, event.chunk, center, &outpost_cells(roll));
+            place_cells(host, target, center, &outpost_cells(roll));
             let caps: Vec<Cell> = (-5..=5)
                 .flat_map(|dx| (-5..=5).flat_map(move |dz| (1..=(surface_y - roof_y)).map(move |h| Cell { offset: [dx, h + 5, dz], block: "minecraft:sand" })))
                 .collect();
-            place_cells(host, event.chunk, center, &caps);
+            place_cells(host, target, center, &caps);
         }
         RuinKind::Bunker => {
             let center = [sample_x, bunker_y(hash), sample_z];
-            place_cells(host, event.chunk, center, &crate::ancient_bunker::bunker_cells());
+            place_cells(host, target, center, &crate::ancient_bunker::bunker_cells());
+        }
+        RuinKind::ComplexBunker => {
+            let width = 3 + ((hash >> 26) % 4) as usize;
+            let depth = 3 + ((hash >> 30) % 4) as usize;
+            let y = -52 + ((hash >> 20) % 33) as i32;
+            let cells = crate::dungeon_shell::build_grid(&crate::bunker_catalog::components(), crate::bunker_catalog::entrance(), width, depth, hash);
+            place_cells(host, target, [sample_x, y, sample_z], &cells);
         }
         _ => {}
     }
