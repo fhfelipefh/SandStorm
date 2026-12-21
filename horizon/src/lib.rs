@@ -24,6 +24,8 @@ mod seismic;
 mod weather;
 #[allow(dead_code)]
 mod terraforming;
+#[allow(dead_code)]
+mod desalination;
 mod machine;
 mod recipe;
 mod recipes_data;
