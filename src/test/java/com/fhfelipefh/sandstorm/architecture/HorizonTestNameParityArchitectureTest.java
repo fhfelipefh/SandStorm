@@ -50,7 +50,7 @@ class HorizonTestNameParityArchitectureTest {
                 String javaClass = toPascalCase(module.group(1));
                 Path javaFile = findJavaTest(javaClass);
                 Set<String> javaNames = javaTestNamesSnake(javaFile);
-                for (String rustName : rustTestNames(source.substring(module.end()))) {
+                for (String rustName : rustTestNames(moduleBody(source, module.end()))) {
                     if (!javaNames.contains(rustName)) {
                         missing.add(rustFile.getFileName() + " " + module.group(1) + "::" + rustName);
                     }
@@ -70,7 +70,7 @@ class HorizonTestNameParityArchitectureTest {
                 Matcher module = RUST_MODULE.matcher(source);
                 while (module.find()) {
                     if (toPascalCase(module.group(1)).equals(expectedClass)) {
-                        rustNames.addAll(rustTestNames(source.substring(module.end())));
+                        rustNames.addAll(rustTestNames(moduleBody(source, module.end())));
                     }
                 }
             }
@@ -108,6 +108,21 @@ class HorizonTestNameParityArchitectureTest {
             names.add(toSnakeCase(matcher.group(1)));
         }
         return names;
+    }
+
+    private static String moduleBody(String source, int bodyStart) {
+        int depth = 1;
+        int index = bodyStart;
+        while (index < source.length() && depth > 0) {
+            char character = source.charAt(index);
+            if (character == '{') {
+                depth++;
+            } else if (character == '}') {
+                depth--;
+            }
+            index++;
+        }
+        return source.substring(bodyStart, index);
     }
 
     private static List<String> rustTestNames(String moduleBody) {

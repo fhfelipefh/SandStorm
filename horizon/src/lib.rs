@@ -9,6 +9,8 @@ mod wireless;
 #[allow(dead_code)]
 mod thermal;
 #[allow(dead_code)]
+mod chip;
+#[allow(dead_code)]
 mod suit;
 #[allow(dead_code)]
 mod brackish;
