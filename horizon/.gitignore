@@ -5,3 +5,4 @@
 /data/c/
 /data/sandstorm/*
 !/data/sandstorm/horizon/
+/Cargo.lock

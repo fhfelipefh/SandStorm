@@ -1,0 +1,28 @@
+#[allow(dead_code)]
+mod energy;
+mod machine;
+mod recipe;
+mod recipes_data;
+mod runtime;
+
+use mod_api::{self, Hooks, RegistrationContext, Registrar};
+use runtime::{MachineConfig, MachinePart};
+
+const MACHINES: &[MachineConfig] = &[
+    MachineConfig { name: "printer_3d", max_progress: 100, input0: 0, input1: 1, output: 2, battery: 3 },
+    MachineConfig { name: "nanite_fabricator", max_progress: 120, input0: 0, input1: 1, output: 2, battery: 3 },
+];
+
+#[derive(Default)]
+struct SandStorm;
+
+#[mod_api::horizon_mod]
+impl Hooks for SandStorm {
+    fn register(&self, r: &mut dyn Registrar, _: &RegistrationContext) {
+        for config in MACHINES {
+            let kind = r.block_entity_type(config.name).blocks(&[config.name]).build();
+            r.block_entity_part(&kind, MachinePart::new(*config))
+                .expect("native machine block entity");
+        }
+    }
+}

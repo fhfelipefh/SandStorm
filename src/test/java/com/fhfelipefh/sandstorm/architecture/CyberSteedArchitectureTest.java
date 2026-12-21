@@ -23,7 +23,7 @@ class CyberSteedArchitectureTest {
     @Test
     void entityFileMustExistAndImplementRequiredContracts() throws IOException {
         assertTrue(Files.exists(ENTITY_FILE), "CyberSteedEntity.java must exist");
-        String content = Files.readString(ENTITY_FILE);
+        String content = Files.readString(ENTITY_FILE).replace("\r\n", "\n");
 
         assertTrue(content.contains("extends TamableAnimal"), "Must extend TamableAnimal");
         assertTrue(content.contains("implements DeactivatableAndroid, HasCustomInventoryScreen"), "Must implement DeactivatableAndroid and HasCustomInventoryScreen");

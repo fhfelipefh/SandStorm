@@ -478,12 +478,147 @@ def sanitize_recipes(names):
     return dropped
 
 
+RECIPE_FILE = JAVA / "recipe" / "MachineRecipeRegistry.java"
+RECIPE_OUT = HZ / "src" / "recipes_data.rs"
+
+
+def split_top_level(text):
+    parts = []
+    depth = 0
+    current = []
+    for ch in text:
+        if ch in "([{":
+            depth += 1
+        elif ch in ")]}":
+            depth -= 1
+        if ch == "," and depth == 0:
+            parts.append("".join(current).strip())
+            current = []
+        else:
+            current.append(ch)
+    tail = "".join(current).strip()
+    if tail:
+        parts.append(tail)
+    return parts
+
+
+def matching_paren(text, start):
+    depth = 0
+    for index in range(start, len(text)):
+        if text[index] == "(":
+            depth += 1
+        elif text[index] == ")":
+            depth -= 1
+            if depth == 0:
+                return index
+    raise ValueError("unbalanced parentheses")
+
+
+STACK_PATTERN = re.compile(r"(?:new ItemStack|createUpgradedPreview)\(\s*(SandStormItems|SandStormBlocks|Items|Blocks)\.([A-Z0-9_]+)\s*(?:,\s*(\d+))?\s*\)")
+
+
+def stack_ref(expression):
+    m = STACK_PATTERN.search(expression)
+    owner, constant, count = m.group(1), m.group(2).lower(), int(m.group(3) or 1)
+    namespace = NS if owner.startswith("SandStorm") else "minecraft"
+    return f"{namespace}:{constant}", count
+
+
+LOCAL_LISTS = {}
+
+
+def collect_local_lists(body):
+    for m in re.finditer(r"List<Supplier<ItemStack>>\s+(\w+)\s*=\s*List\.of\(", body):
+        open_paren = m.end() - 1
+        close = matching_paren(body, open_paren)
+        LOCAL_LISTS[m.group(1)] = body[m.start(): close + 1].split("=", 1)[1].strip()
+
+
+def stack_list(expression):
+    expression = LOCAL_LISTS.get(expression.strip(), expression)
+    inner = expression[expression.index("(") + 1: expression.rindex(")")]
+    return [stack_ref(part) for part in split_top_level(inner)]
+
+
+COPPER_BASES = ["cut_copper", "chiseled_copper", "copper_grate", "copper_bulb", "cut_copper_stairs"]
+COPPER_PREFIXES = ["", "exposed_", "weathered_", "oxidized_", "waxed_", "waxed_exposed_", "waxed_weathered_", "waxed_oxidized_"]
+
+
+def copper_recipes():
+    return [
+        {"machine": "sandstorm:material_deconstructor", "output": ("minecraft:copper_ingot", 1),
+         "slot0": [(f"minecraft:{prefix}{base}", 1)], "slot1": [], "energy": 20, "ticks": 50}
+        for base in COPPER_BASES for prefix in COPPER_PREFIXES
+    ]
+
+
+def parse_machine_recipes():
+    text = RECIPE_FILE.read_text(encoding="utf-8")
+    recipes = []
+    for method in re.finditer(r"private static void register\w+\(\) \{(.*?)RECIPES\.put\(\"([a-z0-9_:]+)\"", text, re.S):
+        body, machine = method.group(1), method.group(2)
+        LOCAL_LISTS.clear()
+        collect_local_lists(body)
+        cursor = 0
+        while True:
+            start = body.find("new MachineRecipe(", cursor)
+            if start < 0:
+                break
+            open_paren = start + len("new MachineRecipe")
+            close = matching_paren(body, open_paren)
+            args = split_top_level(body[open_paren + 1: close])
+            cursor = close + 1
+            if "copperItem" in args[1]:
+                continue
+            if len(args) == 6:
+                args = [args[0]] + args[2:]
+            output = stack_ref(args[0])
+            recipes.append({
+                "machine": machine,
+                "output": output,
+                "slot0": stack_list(args[1]),
+                "slot1": stack_list(args[2]),
+                "energy": int(args[3]),
+                "ticks": int(args[4]),
+            })
+    deconstructor_index = next(i for i, r in enumerate(recipes) if r["machine"] == "sandstorm:material_deconstructor")
+    recipes[deconstructor_index:deconstructor_index] = copper_recipes()
+    return recipes
+
+
+def rust_stack(stack):
+    return f'Stack {{ item: "{stack[0]}", count: {stack[1]} }}'
+
+
+def rust_stacks(stacks):
+    return "&[" + ", ".join(rust_stack(s) for s in stacks) + "]"
+
+
+def write_recipes_rust(recipes):
+    lines = [
+        "use crate::recipe::{Recipe, Stack};",
+        "",
+        "pub static RECIPES: &[Recipe] = &[",
+    ]
+    for r in recipes:
+        lines.append(
+            f'    Recipe {{ machine: "{r["machine"]}", output: {rust_stack(r["output"])}, '
+            f'slot0: {rust_stacks(r["slot0"])}, slot1: {rust_stacks(r["slot1"])}, '
+            f'energy_cost: {r["energy"]}, process_ticks: {r["ticks"]} }},'
+        )
+    lines.append("];")
+    RECIPE_OUT.parent.mkdir(parents=True, exist_ok=True)
+    RECIPE_OUT.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
+
+
 def main():
     blocks, items, skipped = generate()
     sync_resources()
+    recipes = parse_machine_recipes()
+    write_recipes_rust(recipes)
     names = declared_ids()
     dropped = sanitize_tags(names) + sanitize_recipes(names)
-    print(f"blocks={blocks} items={items} skipped={len(skipped)} dropped={len(dropped)}")
+    print(f"blocks={blocks} items={items} skipped={len(skipped)} dropped={len(dropped)} machine_recipes={len(recipes)}")
     for line in skipped:
         print("  skipped", line)
     for line in dropped:

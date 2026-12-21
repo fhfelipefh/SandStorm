@@ -1,0 +1,123 @@
+use crate::machine::{MachineState, TickOutcome, fuel_energy};
+use crate::recipe::{Held, find_recipe};
+use mod_api::{
+    BlockEntityPart, BlockEntityTickEvent, BlockEntityTicksEvent, BlockPart, Compound, Host, Identifier, ItemKey, ItemStack,
+    ServerHost, Tag,
+};
+
+#[derive(Clone, Copy)]
+pub struct MachineConfig {
+    pub name: &'static str,
+    pub max_progress: i32,
+    pub input0: usize,
+    pub input1: usize,
+    pub output: usize,
+    pub battery: usize,
+}
+
+pub struct MachinePart {
+    config: MachineConfig,
+    block: String,
+}
+
+impl MachinePart {
+    pub fn new(config: MachineConfig) -> Self {
+        Self { block: format!("sandstorm:{}", config.name), config }
+    }
+}
+
+fn read_int(nbt: &Compound, key: &str) -> i32 {
+    match nbt.get(&key.into()) {
+        Some(Tag::Int(value)) => *value,
+        _ => 0,
+    }
+}
+
+fn write_int(nbt: &mut Compound, key: &str, value: i32) {
+    nbt.insert(key.into(), Tag::Int(value));
+}
+
+fn describe(host: &dyn Host, stack: &Option<ItemStack>) -> Option<(String, u32)> {
+    stack.as_ref().map(|stack| (stack.item().id(host), stack.count()))
+}
+
+fn as_held(entry: &Option<(String, u32)>) -> Option<Held<'_>> {
+    entry.as_ref().map(|(item, count)| Held { item, count: *count })
+}
+
+#[mod_api::horizon_part]
+impl BlockPart for MachinePart {}
+
+#[mod_api::horizon_part]
+impl BlockEntityPart for MachinePart {
+    fn block_entity_ticks(&self, _: &dyn Host, event: &mut BlockEntityTicksEvent<'_>) {
+        if event.block == self.block {
+            event.ticks = true;
+        }
+    }
+
+    fn block_entity_tick(&self, host: &mut dyn ServerHost, event: &mut BlockEntityTickEvent<'_>) {
+        let config = self.config;
+        let fields = &mut *event.entity;
+        if fields.items.len() <= config.battery {
+            return;
+        }
+
+        let mut state = MachineState::new(config.max_progress);
+        state.energy = read_int(&fields.nbt, "energy");
+        state.progress = read_int(&fields.nbt, "progress");
+
+        let battery = describe(host, &fields.items[config.battery]);
+        if let Some((item, _)) = &battery {
+            if state.absorb_fuel(fuel_energy(item)) {
+                let spent = fields.items[config.battery].take().and_then(|stack| stack.shrink(1));
+                fields.items[config.battery] = spent;
+            }
+        }
+
+        let in0 = describe(host, &fields.items[config.input0]);
+        let in1 = describe(host, &fields.items[config.input1]);
+        let out = describe(host, &fields.items[config.output]);
+        let max_stack = |item: &str| {
+            Identifier::parse(item)
+                .ok()
+                .and_then(|id| host.item_key(&id))
+                .and_then(|key| host.max_stack_size(key))
+                .unwrap_or(64)
+        };
+        let recipe = find_recipe(config.name, as_held(&in0), as_held(&in1), as_held(&out), max_stack);
+
+        let outcome = state.tick(recipe.is_some(), 1);
+        if outcome == TickOutcome::Completed {
+            if let Some(recipe) = recipe {
+                consume_input(&mut fields.items[config.input0], recipe.slot0.is_empty());
+                consume_input(&mut fields.items[config.input1], recipe.slot1.is_empty());
+                let produced = Identifier::parse(recipe.output.item).ok().and_then(|id| host.item_key(&id));
+                deliver_output(&mut fields.items[config.output], produced, recipe.output.count);
+            }
+        }
+
+        write_int(&mut fields.nbt, "energy", state.energy);
+        write_int(&mut fields.nbt, "progress", state.progress);
+    }
+}
+
+fn consume_input(slot: &mut Option<ItemStack>, ignored: bool) {
+    if ignored {
+        return;
+    }
+    *slot = slot.take().and_then(|stack| stack.shrink(1));
+}
+
+fn deliver_output(slot: &mut Option<ItemStack>, produced: Option<ItemKey>, count: u32) {
+    match slot {
+        Some(stack) => {
+            let _ = stack.grow(count);
+        }
+        None => {
+            if let Some(key) = produced {
+                *slot = ItemStack::new(key, count);
+            }
+        }
+    }
+}
