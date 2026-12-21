@@ -34,6 +34,7 @@ mod molecular;
 mod number_format;
 #[allow(dead_code)]
 mod metrics;
+mod ion_sandstorm;
 mod machine;
 mod recipe;
 mod recipes_data;
