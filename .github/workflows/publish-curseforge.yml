@@ -68,14 +68,19 @@ jobs:
           echo " - Título da Release: $RELEASE_TITLE"
           echo "=========================================="
 
-      - name: Checar se a versão foi incrementada (Tag existe?)
+      - name: Checar se a versão é superior à última publicada
         id: check_tag
         run: |
-          if git rev-parse "refs/tags/v${{ env.MOD_VERSION }}" >/dev/null 2>&1; then
-            echo "A versão v${{ env.MOD_VERSION }} já existe no histórico/tags. Nenhuma publicação necessária."
+          CURRENT="${{ env.MOD_VERSION }}"
+          LATEST=$(git tag -l 'v*' | sed 's/^v//' | sort -V | tail -n 1)
+          if git rev-parse "refs/tags/v$CURRENT" >/dev/null 2>&1; then
+            echo "A versão v$CURRENT já existe. Nenhuma publicação necessária."
+            echo "publish=false" >> $GITHUB_OUTPUT
+          elif [ -n "$LATEST" ] && [ "$(printf '%s\n%s\n' "$LATEST" "$CURRENT" | sort -V | tail -n 1)" != "$CURRENT" ]; then
+            echo "A versão v$CURRENT não é superior à última publicada (v$LATEST). Nenhuma publicação."
             echo "publish=false" >> $GITHUB_OUTPUT
           else
-            echo "Nova versão detectada: v${{ env.MOD_VERSION }}! Prosseguindo com testes e publicação."
+            echo "Versão superior detectada: v$CURRENT (última: v$LATEST). Prosseguindo com testes e publicação."
             echo "publish=true" >> $GITHUB_OUTPUT
           fi
 
