@@ -49,6 +49,8 @@ mod specs;
 #[allow(dead_code)]
 mod thermal_generator;
 mod ancient_bunker;
+mod bunker_catalog;
+mod wfc;
 mod colossal_castle;
 mod fuel_silo;
 mod ruins;
