@@ -112,4 +112,23 @@ mod wireless_charger_component_test {
         assert_eq!(charger.charge_energy(&mut storage, 50), 50);
         assert_eq!(storage.stored_energy(), 50);
     }
+
+    #[test]
+    fn should_maintain_stable_temperature_when_battery_is_active() {
+        let mut suit = crate::suit::SuitPower::new(1000, 5, 1, 1);
+        suit.energy_storage().set_stored_energy(500);
+        suit.update_equipped_armor_count(4);
+        suit.tick(false, 48.0, false);
+        near(suit.thermal().current_temperature(), 37.0);
+        assert!(suit.energy_storage().stored_energy() < 500);
+    }
+
+    #[test]
+    fn should_drift_temperature_when_battery_runs_out() {
+        let mut suit = crate::suit::SuitPower::new(1000, 0, 0, 0);
+        suit.energy_storage().set_stored_energy(0);
+        suit.update_equipped_armor_count(4);
+        suit.tick(false, 48.0, false);
+        assert!(suit.thermal().current_temperature() > 37.0);
+    }
 }
