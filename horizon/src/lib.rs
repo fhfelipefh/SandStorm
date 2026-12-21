@@ -51,6 +51,7 @@ mod thermal_generator;
 mod ancient_bunker;
 mod bunker_catalog;
 mod wfc;
+mod petra_catalog;
 mod military_lab_catalog;
 mod excavation_hive_catalog;
 mod cryo_vault_catalog;
