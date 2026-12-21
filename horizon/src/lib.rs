@@ -2,6 +2,8 @@
 mod energy;
 #[allow(dead_code)]
 mod hydroponic;
+#[allow(dead_code)]
+mod chemical_refinery;
 mod machine;
 mod recipe;
 mod recipes_data;
