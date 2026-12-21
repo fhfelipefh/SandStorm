@@ -86,7 +86,7 @@ public class WardenAndroidAndReactorArchitectureTest {
     @Test
     public void testVersionBumped() throws IOException {
         String content = Files.readString(Path.of("gradle.properties"));
-        assertTrue(content.contains("version=1.19.130"), "Version must be bumped to 1.19.130");
+        assertTrue(content.contains("version=1.19.131"), "Version must be bumped to 1.19.131");
     }
 }
 
