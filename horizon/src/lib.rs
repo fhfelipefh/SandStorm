@@ -39,6 +39,8 @@ mod ion_sandstorm;
 mod config;
 #[allow(dead_code)]
 mod suit_upgrade;
+#[allow(dead_code)]
+mod player_suit_saved_data;
 mod machine;
 mod recipe;
 mod recipes_data;
