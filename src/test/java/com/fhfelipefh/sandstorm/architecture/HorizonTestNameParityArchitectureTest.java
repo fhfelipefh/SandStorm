@@ -30,6 +30,7 @@ class HorizonTestNameParityArchitectureTest {
             "MountainCliffDetectorTest",
             "WaveFunctionCollapseSolverTest",
             "IrrigationSystemTest",
+            "ElectricFencePylonTest",
             "DewCondenserBlockEntityTest",
             "ProceduralRuinsManagerTest",
             "RecipeProcessorComponentTest",
