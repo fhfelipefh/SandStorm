@@ -206,6 +206,9 @@ fn place_ruin_portion(host: &mut dyn ServerHost, target: [i32; 2], origin_chunk:
     }
     let sample_x = cx * 16 + 8;
     let sample_z = cz * 16 + 8;
+    if !is_desert(host, sample_x, sample_z) {
+        return;
+    }
     let Ok(heights) = host.surface_heights("minecraft:overworld", &[(sample_x, sample_z)], Heightmap::MotionBlocking) else {
         return;
     };
@@ -271,6 +274,14 @@ fn place_ruin_portion(host: &mut dyn ServerHost, target: [i32; 2], origin_chunk:
         }
         _ => {}
     }
+}
+
+pub fn desert_probe_command(x: i32, z: i32) -> String {
+    format!("execute if loaded {x} 64 {z} if biome {x} 64 {z} minecraft:desert")
+}
+
+pub fn is_desert(host: &mut dyn ServerHost, x: i32, z: i32) -> bool {
+    host.commands().run_command(&desert_probe_command(x, z))
 }
 
 pub fn enqueue_outpost_contents(center: [i32; 3], seed: u64) {
@@ -425,5 +436,10 @@ mod abandoned_outpost_generator_rules {
             total += batch.len();
         }
         assert_eq!(total, 7);
+    }
+
+    #[test]
+    fn desert_probe_requires_loaded_chunk_then_biome() {
+        assert_eq!(desert_probe_command(8, -8), "execute if loaded 8 64 -8 if biome 8 64 -8 minecraft:desert");
     }
 }
