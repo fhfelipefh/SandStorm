@@ -24,6 +24,10 @@ pub fn pack_chunk(x: i32, z: i32) -> u64 {
     (x as u32 as u64) | ((z as u32 as u64) << 32)
 }
 
+pub fn is_footprint_loaded(loaded: impl Fn(i32, i32) -> bool, chunk: [i32; 2]) -> bool {
+    (-NEIGHBOR_RADIUS..=NEIGHBOR_RADIUS).all(|dx| (-NEIGHBOR_RADIUS..=NEIGHBOR_RADIUS).all(|dz| loaded(chunk[0] + dx, chunk[1] + dz)))
+}
+
 pub fn is_candidate_roll(roll: u64) -> bool {
     [
         PETRA_DUNGEON_RARITY,

@@ -52,6 +52,8 @@ mod ancient_bunker;
 mod bunker_catalog;
 mod wfc;
 mod terrain;
+mod ruins_saved_data;
+mod procedural_ruins_manager;
 mod geothermal;
 mod irrigation;
 mod loot;
