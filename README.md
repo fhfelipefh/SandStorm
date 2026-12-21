@@ -215,7 +215,7 @@ As galerias abaixo apresentam prévias geradas a partir dos modelos e texturas d
 ## 🧱 Novos Blocos, Maquinários & Automação
 
 <details>
-<summary><b>Clique para expandir o catálogo de maquinários e blocos (33 modelos)</b></summary>
+<summary><b>Clique para expandir o catálogo de maquinários e blocos (39 modelos)</b></summary>
 <br>
 
 <table width="100%">
@@ -406,8 +406,38 @@ As galerias abaixo apresentam prévias geradas a partir dos modelos e texturas d
       <b>Estátua Guardiã de Arenito</b><br>
       <sub>Escultura Monumental Nabateia</sub>
     </td>
-    <td width="25%"></td>
-    <td width="25%"></td>
+    <td align="center" width="25%" valign="top">
+      <img src="docs/images/blocks/sonic_wall_emitter.png" width="140" alt="Emissor de Muralha Sônica"><br>
+      <b>Emissor de Muralha Sônica</b><br>
+      <sub>Selo Anti-Mob em Recinto Murado</sub>
+    </td>
+    <td align="center" width="25%" valign="top">
+      <img src="docs/images/blocks/exclusion_beacon.png" width="140" alt="Farol de Exclusão"><br>
+      <b>Farol de Exclusão</b><br>
+      <sub>Esfera Protegida de 16 Blocos</sub>
+    </td>
+    <td align="center" width="25%" valign="top">
+      <img src="docs/images/blocks/pressure_dome_emitter.png" width="140" alt="Emissor de Domo Pressurizado"><br>
+      <b>Emissor de Domo Pressurizado</b><br>
+      <sub>Sala Selada Contra Monstros</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="25%" valign="top">
+      <img src="docs/images/blocks/salt_iron_fence_emitter.png" width="140" alt="Emissor de Cerca de Sal e Ferro"><br>
+      <b>Emissor de Cerca de Sal e Ferro</b><br>
+      <sub>Perímetro de Sal com Muro Fechado</sub>
+    </td>
+    <td align="center" width="25%" valign="top">
+      <img src="docs/images/blocks/ionic_perimeter_post.png" width="140" alt="Poste de Perímetro Iônico"><br>
+      <b>Poste de Perímetro Iônico</b><br>
+      <sub>Contorno Formado por 3+ Postes</sub>
+    </td>
+    <td align="center" width="25%" valign="top">
+      <img src="docs/images/blocks/emp_net_emitter.png" width="140" alt="Emissor de Rede EMP"><br>
+      <b>Emissor de Rede EMP</b><br>
+      <sub>Paralisa Mobs Eletrônicos</sub>
+    </td>
     <td width="25%"></td>
   </tr>
 </table>
@@ -618,6 +648,154 @@ A placa militar no estágio final também pode apresentar uma aparência fratura
 <!-- WEAPON_GALLERY_END -->
 
 ---
+
+<!-- SPAWN_EGG_GALLERY_START -->
+## 🥚 Ovos de Geração
+
+<details>
+<summary><b>Clique para expandir a galeria de ovos (25 mobs)</b></summary>
+<br>
+
+<table width="100%">
+  <tr>
+    <td align="center" width="20%" valign="top">
+      <img src="docs/images/eggs/apex_sandworm_spawn_egg.png" width="110" alt="Ovo: Verme da Areia Ápice"><br>
+      <b>Ovo: Verme da Areia Ápice</b><br>
+      <sub>Ovo de Geração</sub>
+    </td>
+    <td align="center" width="20%" valign="top">
+      <img src="docs/images/eggs/aquifer_beetle_spawn_egg.png" width="110" alt="Ovo: Besouro Aquífero"><br>
+      <b>Ovo: Besouro Aquífero</b><br>
+      <sub>Ovo de Geração</sub>
+    </td>
+    <td align="center" width="20%" valign="top">
+      <img src="docs/images/eggs/crawler_drone_spawn_egg.png" width="110" alt="Ovo: Drone Rastejador"><br>
+      <b>Ovo: Drone Rastejador</b><br>
+      <sub>Ovo de Geração</sub>
+    </td>
+    <td align="center" width="20%" valign="top">
+      <img src="docs/images/eggs/curator_sentinel_spawn_egg.png" width="110" alt="Ovo: Sentinela Curadora"><br>
+      <b>Ovo: Sentinela Curadora</b><br>
+      <sub>Ovo de Geração</sub>
+    </td>
+    <td align="center" width="20%" valign="top">
+      <img src="docs/images/eggs/cyber_hound_spawn_egg.png" width="110" alt="Ovo: Cão Cibernético"><br>
+      <b>Ovo: Cão Cibernético</b><br>
+      <sub>Ovo de Geração</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="20%" valign="top">
+      <img src="docs/images/eggs/cyber_mole_spawn_egg.png" width="110" alt="Ovo: Toupeira Cibernética"><br>
+      <b>Ovo: Toupeira Cibernética</b><br>
+      <sub>Ovo de Geração</sub>
+    </td>
+    <td align="center" width="20%" valign="top">
+      <img src="docs/images/eggs/cyber_steed_spawn_egg.png" width="110" alt="Ovo: Corcel Cibernético"><br>
+      <b>Ovo: Corcel Cibernético</b><br>
+      <sub>Ovo de Geração</sub>
+    </td>
+    <td align="center" width="20%" valign="top">
+      <img src="docs/images/eggs/cyborg_builder_spawn_egg.png" width="110" alt="Ovo: Ciborgue Construtor"><br>
+      <b>Ovo: Ciborgue Construtor</b><br>
+      <sub>Ovo de Geração</sub>
+    </td>
+    <td align="center" width="20%" valign="top">
+      <img src="docs/images/eggs/cyborg_excavator_spawn_egg.png" width="110" alt="Ovo: Ciborgue Escavador"><br>
+      <b>Ovo: Ciborgue Escavador</b><br>
+      <sub>Ovo de Geração</sub>
+    </td>
+    <td align="center" width="20%" valign="top">
+      <img src="docs/images/eggs/cyborg_harvester_spawn_egg.png" width="110" alt="Ovo: Ciborgue Colhedor"><br>
+      <b>Ovo: Ciborgue Colhedor</b><br>
+      <sub>Ovo de Geração</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="20%" valign="top">
+      <img src="docs/images/eggs/defective_sentinel_spawn_egg.png" width="110" alt="Ovo: Sentinela Defeituosa"><br>
+      <b>Ovo: Sentinela Defeituosa</b><br>
+      <sub>Ovo de Geração</sub>
+    </td>
+    <td align="center" width="20%" valign="top">
+      <img src="docs/images/eggs/derelict_automaton_spawn_egg.png" width="110" alt="Ovo: Autômato Abandonado"><br>
+      <b>Ovo: Autômato Abandonado</b><br>
+      <sub>Ovo de Geração</sub>
+    </td>
+    <td align="center" width="20%" valign="top">
+      <img src="docs/images/eggs/fanghorn_spawn_egg.png" width="110" alt="Ovo: Presalonga"><br>
+      <b>Ovo: Presalonga</b><br>
+      <sub>Ovo de Geração</sub>
+    </td>
+    <td align="center" width="20%" valign="top">
+      <img src="docs/images/eggs/frostclaw_spawn_egg.png" width="110" alt="Ovo: Garragélida"><br>
+      <b>Ovo: Garragélida</b><br>
+      <sub>Ovo de Geração</sub>
+    </td>
+    <td align="center" width="20%" valign="top">
+      <img src="docs/images/eggs/glinthawk_spawn_egg.png" width="110" alt="Ovo: Falcão Cintilante"><br>
+      <b>Ovo: Falcão Cintilante</b><br>
+      <sub>Ovo de Geração</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="20%" valign="top">
+      <img src="docs/images/eggs/grazer_spawn_egg.png" width="110" alt="Ovo: Pastador"><br>
+      <b>Ovo: Pastador</b><br>
+      <sub>Ovo de Geração</sub>
+    </td>
+    <td align="center" width="20%" valign="top">
+      <img src="docs/images/eggs/laborer_unit_spawn_egg.png" width="110" alt="Ovo: Unidade Operária"><br>
+      <b>Ovo: Unidade Operária</b><br>
+      <sub>Ovo de Geração</sub>
+    </td>
+    <td align="center" width="20%" valign="top">
+      <img src="docs/images/eggs/nomad_scavenger_spawn_egg.png" width="110" alt="Ovo: Catador Nômade"><br>
+      <b>Ovo: Catador Nômade</b><br>
+      <sub>Ovo de Geração</sub>
+    </td>
+    <td align="center" width="20%" valign="top">
+      <img src="docs/images/eggs/sandworm_spawn_egg.png" width="110" alt="Ovo: Verme da Areia"><br>
+      <b>Ovo: Verme da Areia</b><br>
+      <sub>Ovo de Geração</sub>
+    </td>
+    <td align="center" width="20%" valign="top">
+      <img src="docs/images/eggs/scavenger_vulture_spawn_egg.png" width="110" alt="Ovo: Abutre Sucateiro"><br>
+      <b>Ovo: Abutre Sucateiro</b><br>
+      <sub>Ovo de Geração</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="20%" valign="top">
+      <img src="docs/images/eggs/scout_drone_spawn_egg.png" width="110" alt="Ovo: Drone Batedor"><br>
+      <b>Ovo: Drone Batedor</b><br>
+      <sub>Ovo de Geração</sub>
+    </td>
+    <td align="center" width="20%" valign="top">
+      <img src="docs/images/eggs/scrap_sentinel_spawn_egg.png" width="110" alt="Ovo: Sentinela de Sucata"><br>
+      <b>Ovo: Sentinela de Sucata</b><br>
+      <sub>Ovo de Geração</sub>
+    </td>
+    <td align="center" width="20%" valign="top">
+      <img src="docs/images/eggs/seismic_scorpion_spawn_egg.png" width="110" alt="Ovo: Escorpião Sísmico"><br>
+      <b>Ovo: Escorpião Sísmico</b><br>
+      <sub>Ovo de Geração</sub>
+    </td>
+    <td align="center" width="20%" valign="top">
+      <img src="docs/images/eggs/warden_android_spawn_egg.png" width="110" alt="Ovo: Androide Guardião"><br>
+      <b>Ovo: Androide Guardião</b><br>
+      <sub>Ovo de Geração</sub>
+    </td>
+    <td align="center" width="20%" valign="top">
+      <img src="docs/images/eggs/waterwing_spawn_egg.png" width="110" alt="Ovo: Asa d'Água"><br>
+      <b>Ovo: Asa d'Água</b><br>
+      <sub>Ovo de Geração</sub>
+    </td>
+  </tr>
+</table>
+
+</details>
+<!-- SPAWN_EGG_GALLERY_END -->
 
 ## 🏛️ Dungeons
 
