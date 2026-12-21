@@ -17,6 +17,39 @@ pub enum Fill {
     WaterBucket,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Face {
+    Up,
+    Down,
+    Side,
+}
+
+pub const CONTAINER_SIZE: usize = 2;
+
+pub fn can_place_item(slot: usize, item: &str) -> bool {
+    slot == 0 && matches!(item, "minecraft:glass_bottle" | "minecraft:bucket")
+}
+
+pub fn can_take_item(slot: usize) -> bool {
+    slot == 1
+}
+
+pub fn slots_for_face(face: Face) -> Vec<usize> {
+    match face {
+        Face::Up => vec![0],
+        Face::Down => vec![1],
+        Face::Side => vec![],
+    }
+}
+
+pub fn fluid_exposure(face: Face) -> (bool, bool) {
+    (face == Face::Down, false)
+}
+
+pub fn percentage(value: i32, max: i32) -> f32 {
+    if max <= 0 { 0.0 } else { value as f32 / max as f32 }
+}
+
 #[derive(Default)]
 pub struct DewCondenser {
     water: i32,

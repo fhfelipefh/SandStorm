@@ -52,6 +52,7 @@ mod ancient_bunker;
 mod bunker_catalog;
 mod wfc;
 mod terrain;
+mod dew_condenser_block_entity;
 mod ruins_saved_data;
 mod procedural_ruins_manager;
 mod geothermal;
