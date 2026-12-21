@@ -416,6 +416,7 @@ def patch_world_presets():
     for preset in (HZ / "data" / NS / "worldgen" / "world_preset").glob("*.json"):
         text = preset.read_text(encoding="utf-8")
         patched = text.replace(f'"settings": "{NS}:desert_planet"', '"settings": "minecraft:overworld"')
+        patched = patched.replace('"type": "minecraft:noise"', f'"type": "{NS}:desert_planet"')
         if patched != text:
             preset.write_text(patched, encoding="utf-8")
 

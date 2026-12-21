@@ -51,6 +51,7 @@ mod thermal_generator;
 mod ancient_bunker;
 mod bunker_catalog;
 mod wfc;
+mod terrain;
 mod loot;
 mod petra_dungeon;
 mod mountain_cliff;
@@ -112,5 +113,13 @@ impl Hooks for SandStorm {
         let desalination = r.block_entity_type("desalination_filter").blocks(&["desalination_filter"]).build();
         r.block_entity_part(&desalination, DesalinationPart::new())
             .expect("native desalination block entity");
+        let generator = terrain::DesertPlanet {
+            sand: r.block_key("minecraft:sand"),
+            sandstone: r.block_key("minecraft:sandstone"),
+            stone: r.block_key("minecraft:stone"),
+            deepslate: r.block_key("minecraft:deepslate"),
+            bedrock: r.block_key("minecraft:bedrock"),
+        };
+        r.register_chunk_generator("desert_planet", generator);
     }
 }
