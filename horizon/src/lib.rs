@@ -52,6 +52,7 @@ mod ancient_bunker;
 mod bunker_catalog;
 mod wfc;
 mod terrain;
+mod wireless_solar_receiver;
 mod electric_fence_pylon;
 mod electric_fence_pylon_test;
 mod dew_condenser_block_entity;
