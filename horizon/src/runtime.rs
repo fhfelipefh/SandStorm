@@ -123,3 +123,70 @@ fn deliver_output(slot: &mut Option<ItemStack>, produced: Option<ItemKey>, count
         }
     }
 }
+
+pub struct ChemicalRefineryPart {
+    block: String,
+}
+
+impl ChemicalRefineryPart {
+    pub fn new() -> Self {
+        Self { block: "sandstorm:chemical_refinery".to_owned() }
+    }
+}
+
+#[mod_api::horizon_part]
+impl BlockPart for ChemicalRefineryPart {}
+
+#[mod_api::horizon_part]
+impl BlockEntityPart for ChemicalRefineryPart {
+    fn block_entity_ticks(&self, _: &dyn Host, event: &mut BlockEntityTicksEvent<'_>) {
+        if event.block == self.block {
+            event.ticks = true;
+        }
+    }
+
+    fn block_entity_tick(&self, host: &mut dyn ServerHost, event: &mut BlockEntityTickEvent<'_>) {
+        use crate::chemical_refinery as refinery;
+        let fields = &mut *event.entity;
+        if fields.items.len() <= refinery::OUTPUT_SLOT {
+            return;
+        }
+        let mut state = MachineState::new(refinery::MAX_PROGRESS);
+        state.energy = read_int(&fields.nbt, "energy");
+        state.progress = read_int(&fields.nbt, "progress");
+
+        let battery = describe(host, &fields.items[refinery::BATTERY_SLOT]);
+        if let Some((item, _)) = &battery {
+            if state.absorb_fuel(fuel_energy(item)) {
+                let spent = fields.items[refinery::BATTERY_SLOT].take().and_then(|stack| stack.shrink(1));
+                fields.items[refinery::BATTERY_SLOT] = spent;
+            }
+        }
+
+        let salt = describe(host, &fields.items[refinery::SALT_SLOT]);
+        let fluid = describe(host, &fields.items[refinery::FLUID_SLOT]);
+        let cartridge = describe(host, &fields.items[refinery::CARTRIDGE_SLOT]);
+        let out = describe(host, &fields.items[refinery::OUTPUT_SLOT]);
+        fn to_held(entry: &Option<(String, u32)>) -> Option<refinery::Held<'_>> {
+            entry.as_ref().map(|(item, count)| refinery::Held { item, count: *count })
+        }
+        let max_stack = |item: &str| {
+            Identifier::parse(item)
+                .ok()
+                .and_then(|id| host.item_key(&id))
+                .and_then(|key| host.max_stack_size(key))
+                .unwrap_or(64)
+        };
+        let can = refinery::can_process(to_held(&salt), to_held(&fluid), to_held(&cartridge), to_held(&out), max_stack);
+        let produced = Identifier::parse(refinery::OUTPUT_ITEM).ok().and_then(|id| host.item_key(&id));
+
+        if state.tick(can, 1) == TickOutcome::Completed {
+            for slot in [refinery::SALT_SLOT, refinery::FLUID_SLOT, refinery::CARTRIDGE_SLOT] {
+                consume_input(&mut fields.items[slot], false);
+            }
+            deliver_output(&mut fields.items[refinery::OUTPUT_SLOT], produced, 1);
+        }
+        write_int(&mut fields.nbt, "energy", state.energy);
+        write_int(&mut fields.nbt, "progress", state.progress);
+    }
+}

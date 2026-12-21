@@ -2,7 +2,6 @@
 mod energy;
 #[allow(dead_code)]
 mod hydroponic;
-#[allow(dead_code)]
 mod chemical_refinery;
 mod machine;
 mod recipe;
@@ -10,7 +9,7 @@ mod recipes_data;
 mod runtime;
 
 use mod_api::{self, Hooks, RegistrationContext, Registrar};
-use runtime::{MachineConfig, MachinePart};
+use runtime::{ChemicalRefineryPart, MachineConfig, MachinePart};
 
 const MACHINES: &[MachineConfig] = &[
     MachineConfig { name: "printer_3d", max_progress: 100, input0: 0, input1: Some(1), output: 2, battery: 3 },
@@ -29,5 +28,8 @@ impl Hooks for SandStorm {
             r.block_entity_part(&kind, MachinePart::new(*config))
                 .expect("native machine block entity");
         }
+        let refinery = r.block_entity_type("chemical_refinery").blocks(&["chemical_refinery"]).build();
+        r.block_entity_part(&refinery, ChemicalRefineryPart::new())
+            .expect("native chemical refinery block entity");
     }
 }
