@@ -52,6 +52,7 @@ mod ancient_bunker;
 mod bunker_catalog;
 mod wfc;
 mod terrain;
+mod irrigation;
 mod loot;
 mod petra_dungeon;
 mod mountain_cliff;

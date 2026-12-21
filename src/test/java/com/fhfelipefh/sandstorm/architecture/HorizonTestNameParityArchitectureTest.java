@@ -29,6 +29,7 @@ class HorizonTestNameParityArchitectureTest {
             "EnergyStorageComponentTest",
             "MountainCliffDetectorTest",
             "WaveFunctionCollapseSolverTest",
+            "IrrigationSystemTest",
             "RecipeProcessorComponentTest",
             "ThermalComponentTest",
             "SuitPowerComponentTest",
