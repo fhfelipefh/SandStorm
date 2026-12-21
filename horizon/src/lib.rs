@@ -28,6 +28,8 @@ mod terraforming;
 mod desalination;
 #[allow(dead_code)]
 mod dew_condenser;
+#[allow(dead_code)]
+mod molecular;
 mod machine;
 mod recipe;
 mod recipes_data;
