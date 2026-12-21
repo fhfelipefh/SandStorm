@@ -54,7 +54,7 @@ mod recipes_data;
 mod runtime;
 
 use mod_api::{self, Hooks, RegistrationContext, Registrar};
-use runtime::{ChemicalRefineryPart, HydroponicPart, MachineConfig, MachinePart};
+use runtime::{ChemicalRefineryPart, DesalinationPart, HydroponicPart, MachineConfig, MachinePart};
 
 const MACHINES: &[MachineConfig] = &[
     MachineConfig { name: "printer_3d", max_progress: 100, input0: 0, input1: Some(1), output: 2, battery: 3 },
@@ -79,5 +79,8 @@ impl Hooks for SandStorm {
         let hydroponic = r.block_entity_type("hydroponic_chamber").blocks(&["hydroponic_chamber"]).build();
         r.block_entity_part(&hydroponic, HydroponicPart::new())
             .expect("native hydroponic block entity");
+        let desalination = r.block_entity_type("desalination_filter").blocks(&["desalination_filter"]).build();
+        r.block_entity_part(&desalination, DesalinationPart::new())
+            .expect("native desalination block entity");
     }
 }

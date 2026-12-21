@@ -262,3 +262,78 @@ impl BlockEntityPart for HydroponicPart {
         write_int(&mut fields.nbt, "progress", state.progress);
     }
 }
+
+pub struct DesalinationPart {
+    block: String,
+}
+
+impl DesalinationPart {
+    pub fn new() -> Self {
+        Self { block: "sandstorm:desalination_filter".to_owned() }
+    }
+}
+
+#[mod_api::horizon_part]
+impl BlockPart for DesalinationPart {}
+
+#[mod_api::horizon_part]
+impl BlockEntityPart for DesalinationPart {
+    fn block_entity_ticks(&self, _: &dyn Host, event: &mut BlockEntityTicksEvent<'_>) {
+        if event.block == self.block {
+            event.ticks = true;
+        }
+    }
+
+    fn block_entity_tick(&self, host: &mut dyn ServerHost, event: &mut BlockEntityTickEvent<'_>) {
+        use crate::desalination as desal;
+        let fields = &mut *event.entity;
+        if fields.items.len() <= desal::CARTRIDGE_SLOT {
+            return;
+        }
+        let mut state = MachineState::new(desal::MAX_PROGRESS);
+        state.energy = read_int(&fields.nbt, "energy");
+        state.progress = read_int(&fields.nbt, "progress");
+        let mut tanks = desal::Tanks::default();
+        tanks.set_water_input(read_int(&fields.nbt, "water_input"));
+        tanks.set_water_output(read_int(&fields.nbt, "water_output"));
+
+        let battery = describe(host, &fields.items[desal::BATTERY_SLOT]);
+        if let Some((item, _)) = &battery {
+            if state.absorb_fuel(fuel_energy(item)) {
+                let spent = fields.items[desal::BATTERY_SLOT].take().and_then(|stack| stack.shrink(1));
+                fields.items[desal::BATTERY_SLOT] = spent;
+            }
+        }
+
+        let bottle = describe(host, &fields.items[desal::BOTTLE_SLOT]);
+        let water_out = describe(host, &fields.items[desal::WATER_OUTPUT_SLOT]);
+        let salt_out = describe(host, &fields.items[desal::SALT_OUTPUT_SLOT]);
+        let cartridge = describe(host, &fields.items[desal::CARTRIDGE_SLOT]);
+        fn held(entry: &Option<(String, u32)>) -> Option<desal::Held<'_>> {
+            entry.as_ref().map(|(item, count)| desal::Held { item, count: *count })
+        }
+        let max_stack = |item: &str| {
+            Identifier::parse(item)
+                .ok()
+                .and_then(|id| host.item_key(&id))
+                .and_then(|key| host.max_stack_size(key))
+                .unwrap_or(64)
+        };
+        let can = desal::has_filter_cartridge(held(&cartridge))
+            && tanks.can_process(held(&bottle), held(&water_out), held(&salt_out), max_stack);
+        let water_key = Identifier::parse("sandstorm:potable_water_bottle").ok().and_then(|id| host.item_key(&id));
+        let salt_key = Identifier::parse("sandstorm:mineral_salt").ok().and_then(|id| host.item_key(&id));
+
+        if state.tick(can, 1) == TickOutcome::Completed {
+            if tanks.consume_for_cycle() {
+                consume_input(&mut fields.items[desal::BOTTLE_SLOT], false);
+            }
+            deliver_output(&mut fields.items[desal::WATER_OUTPUT_SLOT], water_key, 1);
+            deliver_output(&mut fields.items[desal::SALT_OUTPUT_SLOT], salt_key, desal::SALT_PER_CYCLE);
+        }
+        write_int(&mut fields.nbt, "energy", state.energy);
+        write_int(&mut fields.nbt, "progress", state.progress);
+        write_int(&mut fields.nbt, "water_input", tanks.water_input());
+        write_int(&mut fields.nbt, "water_output", tanks.water_output());
+    }
+}
