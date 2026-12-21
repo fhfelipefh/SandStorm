@@ -6,6 +6,10 @@ mod chemical_refinery;
 mod processor;
 #[allow(dead_code)]
 mod wireless;
+#[allow(dead_code)]
+mod thermal;
+#[allow(dead_code)]
+mod suit;
 mod machine;
 mod recipe;
 mod recipes_data;
