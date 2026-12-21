@@ -32,6 +32,8 @@ mod dew_condenser;
 mod molecular;
 #[allow(dead_code)]
 mod number_format;
+#[allow(dead_code)]
+mod metrics;
 mod machine;
 mod recipe;
 mod recipes_data;
