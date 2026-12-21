@@ -81,3 +81,43 @@ mod anomaly_radar_item_test {
         assert!((SCAN_RADIUS - 96.0).abs() < 0.001);
     }
 }
+
+pub const BASIC_EFFECTIVE_RADIUS: f64 = 4.0;
+pub const BASIC_TRANSFER_RATE_PER_TICK: i64 = 16;
+pub const BASIC_CAPACITY: i64 = 20000;
+pub const BASIC_MAX_TRANSFER: i64 = 200;
+
+impl ThermalGeneratorManager {
+    pub fn wpt_charge_at(&self, dim: &str, pos: [i32; 3]) -> i64 {
+        let radius_sq = BASIC_EFFECTIVE_RADIUS * BASIC_EFFECTIVE_RADIUS;
+        let near = self.generators.iter().any(|((d, gen_pos), burn)| {
+            d == dim && *burn > 0 && {
+                let dx = f64::from(pos[0] - gen_pos[0]);
+                let dy = f64::from(pos[1] - gen_pos[1]);
+                let dz = f64::from(pos[2] - gen_pos[2]);
+                dx * dx + dy * dy + dz * dz <= radius_sq
+            }
+        });
+        if near { BASIC_TRANSFER_RATE_PER_TICK } else { 0 }
+    }
+}
+
+#[cfg(test)]
+mod basic_thermal_generator_test {
+    use super::*;
+
+    const OVERWORLD: &str = "minecraft:overworld";
+
+    #[test]
+    fn should_manage_generators_and_wpt() {
+        let mut manager = ThermalGeneratorManager::new();
+        let pos = [10, 64, 10];
+        manager.register_generator(OVERWORLD, pos, 100);
+        assert_eq!(manager.burn_time(OVERWORLD, pos), 100);
+        assert_eq!(manager.wpt_charge_at(OVERWORLD, [10, 64, 14]), 16);
+        assert_eq!(manager.wpt_charge_at(OVERWORLD, [10, 64, 15]), 0);
+        manager.unregister_generator(OVERWORLD, pos);
+        assert_eq!(manager.burn_time(OVERWORLD, pos), 0);
+        assert_eq!(manager.wpt_charge_at(OVERWORLD, [10, 64, 14]), 0);
+    }
+}
