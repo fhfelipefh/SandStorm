@@ -229,7 +229,38 @@ fn place_ruin_portion(host: &mut dyn ServerHost, target: [i32; 2], origin_chunk:
             let cells = crate::dungeon_shell::build_grid(&crate::bunker_catalog::components(), crate::bunker_catalog::entrance(), width, depth, hash);
             place_cells(host, target, [sample_x, y, sample_z], &cells);
         }
+        RuinKind::MilitaryLab => {
+            let spec = DungeonSpec { base_y: -48 - ((hash >> 16) % 10) as i32, floors: 3 + ((hash >> 20) % 2) as usize, width: 4 + ((hash >> 24) % 3) as usize, depth: 4 + ((hash >> 28) % 3) as usize };
+            place_floors(host, target, [sample_x, sample_z], spec, hash, crate::military_lab_catalog::components(), crate::military_lab_catalog::entrance());
+        }
+        RuinKind::CryoVault => {
+            let spec = DungeonSpec { base_y: -48 - ((hash >> 15) % 10) as i32, floors: 3 + ((hash >> 19) % 2) as usize, width: 4 + ((hash >> 23) % 3) as usize, depth: 4 + ((hash >> 27) % 3) as usize };
+            place_floors(host, target, [sample_x, sample_z], spec, hash, crate::cryo_vault_catalog::components(), crate::cryo_vault_catalog::entrance());
+        }
+        RuinKind::MultifloorRepository => {
+            let spec = DungeonSpec { base_y: -28 - ((hash >> 18) % 15) as i32, floors: 2 + ((hash >> 22) % 3) as usize, width: 3 + ((hash >> 26) % 3) as usize, depth: 3 + ((hash >> 30) % 3) as usize };
+            place_floors(host, target, [sample_x, sample_z], spec, hash, crate::millennial_repository_catalog::components(), crate::millennial_repository_catalog::entrance());
+        }
+        RuinKind::ExcavationHive => {
+            let spec = DungeonSpec { base_y: -35 - ((hash >> 17) % 15) as i32, floors: 3 + ((hash >> 21) % 2) as usize, width: 4 + ((hash >> 25) % 2) as usize, depth: 4 + ((hash >> 29) % 2) as usize };
+            place_floors(host, target, [sample_x, sample_z], spec, hash, crate::excavation_hive_catalog::components(), crate::excavation_hive_catalog::entrance());
+        }
         _ => {}
+    }
+}
+
+pub struct DungeonSpec {
+    pub base_y: i32,
+    pub floors: usize,
+    pub width: usize,
+    pub depth: usize,
+}
+
+fn place_floors(host: &mut dyn ServerHost, target: [i32; 2], xz: [i32; 2], spec: DungeonSpec, hash: u64, components: Vec<crate::wfc::DungeonComponent>, entrance: crate::wfc::DungeonComponent) {
+    for floor in 0..spec.floors {
+        let cells = crate::dungeon_shell::build_grid(&components, entrance, spec.width, spec.depth, hash ^ floor as u64);
+        let y = spec.base_y + floor as i32 * crate::dungeon_shell::ROOM_SIZE;
+        place_cells(host, target, [xz[0], y, xz[1]], &cells);
     }
 }
 
@@ -286,5 +317,10 @@ mod abandoned_outpost_generator_test {
             let y = bunker_y(hash64(seed));
             assert!((-15..30).contains(&y));
         }
+    }
+
+    #[test]
+    fn dungeon_floor_spacing_matches_room_size() {
+        assert_eq!(crate::dungeon_shell::ROOM_SIZE, 7);
     }
 }
