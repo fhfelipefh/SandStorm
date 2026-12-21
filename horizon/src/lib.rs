@@ -48,6 +48,7 @@ mod combat_rebalance;
 mod specs;
 #[allow(dead_code)]
 mod thermal_generator;
+mod ruins;
 mod spaceship;
 mod machine;
 mod recipe;
@@ -70,6 +71,7 @@ struct SandStorm;
 impl Hooks for SandStorm {
     fn chunk_load(&self, host: &mut dyn ServerHost, event: &mut ChunkLoadEvent<'_>) {
         spaceship::on_chunk_load(host, event);
+        ruins::on_chunk_load(host, event);
     }
 
     fn register(&self, r: &mut dyn Registrar, _: &RegistrationContext) {
