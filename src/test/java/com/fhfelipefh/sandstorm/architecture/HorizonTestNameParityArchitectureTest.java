@@ -49,7 +49,11 @@ class HorizonTestNameParityArchitectureTest {
             "SonicCannonItemTest",
             "HeavyPlasmaCannonTest",
             "EmpBlasterItemTest",
-            "AtmosphericAnalyzerItemTest"
+            "AtmosphericAnalyzerItemTest",
+            "ThumperBlockTest",
+            "BrackishWaterBottleItemTest",
+            "PotableWaterBottleItemTest",
+            "SpaceRationItemTest"
     );
 
     @Test

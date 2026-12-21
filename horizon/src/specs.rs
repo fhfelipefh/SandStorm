@@ -132,3 +132,60 @@ mod atmospheric_analyzer_item_test {
         assert!((SCAN_RADIUS - 64.0).abs() < 0.001);
     }
 }
+
+pub struct FoodSpec {
+    pub nutrition: i32,
+    pub saturation: f32,
+    pub can_always_eat: bool,
+}
+
+pub const BRACKISH_FOOD: FoodSpec = FoodSpec { nutrition: 1, saturation: 0.1, can_always_eat: true };
+pub const POTABLE_FOOD: FoodSpec = FoodSpec { nutrition: 6, saturation: 8.0, can_always_eat: true };
+pub const SPACE_RATION_FOOD: FoodSpec = FoodSpec { nutrition: 10, saturation: 15.0, can_always_eat: true };
+pub const THUMPER_POWERED_PROPERTY: &str = "powered";
+
+#[cfg(test)]
+mod thumper_block_test {
+    use super::*;
+
+    #[test]
+    fn should_define_powered_property() {
+        assert_eq!(THUMPER_POWERED_PROPERTY, "powered");
+    }
+}
+
+#[cfg(test)]
+mod brackish_water_bottle_item_test {
+    use super::*;
+
+    #[test]
+    fn should_have_low_nutrition_and_direct_edibility() {
+        assert_eq!(BRACKISH_FOOD.nutrition, 1);
+        assert!((BRACKISH_FOOD.saturation - 0.1).abs() < 0.001);
+        assert!(BRACKISH_FOOD.can_always_eat);
+    }
+}
+
+#[cfg(test)]
+mod potable_water_bottle_item_test {
+    use super::*;
+
+    #[test]
+    fn should_provide_hydration_and_nutrition() {
+        assert_eq!(POTABLE_FOOD.nutrition, 6);
+        assert!((POTABLE_FOOD.saturation - 8.0).abs() < 0.001);
+        assert!(POTABLE_FOOD.can_always_eat);
+    }
+}
+
+#[cfg(test)]
+mod space_ration_item_test {
+    use super::*;
+
+    #[test]
+    fn should_have_enhanced_nutrition_and_saturation() {
+        assert_eq!(SPACE_RATION_FOOD.nutrition, 10);
+        assert_eq!(SPACE_RATION_FOOD.saturation, 15.0);
+        assert!(SPACE_RATION_FOOD.can_always_eat);
+    }
+}
