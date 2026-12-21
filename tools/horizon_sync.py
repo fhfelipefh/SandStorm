@@ -409,6 +409,15 @@ def sync_resources():
             else:
                 target.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(child, target)
+    patch_world_presets()
+
+
+def patch_world_presets():
+    for preset in (HZ / "data" / NS / "worldgen" / "world_preset").glob("*.json"):
+        text = preset.read_text(encoding="utf-8")
+        patched = text.replace(f'"settings": "{NS}:desert_planet"', '"settings": "minecraft:overworld"')
+        if patched != text:
+            preset.write_text(patched, encoding="utf-8")
 
 
 def declared_ids():
