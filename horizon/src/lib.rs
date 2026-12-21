@@ -26,6 +26,8 @@ mod weather;
 mod terraforming;
 #[allow(dead_code)]
 mod desalination;
+#[allow(dead_code)]
+mod dew_condenser;
 mod machine;
 mod recipe;
 mod recipes_data;
