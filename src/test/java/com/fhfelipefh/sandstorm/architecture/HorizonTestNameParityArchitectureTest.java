@@ -37,7 +37,8 @@ class HorizonTestNameParityArchitectureTest {
             "SeismicTrackerComponentTest",
             "SandstormWeatherComponentTest",
             "TerraformingIndexComponentTest",
-            "MachineRecipeRegistryTest"
+            "MachineRecipeRegistryTest",
+            "NumberFormatTest"
     );
 
     @Test

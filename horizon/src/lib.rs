@@ -30,6 +30,8 @@ mod desalination;
 mod dew_condenser;
 #[allow(dead_code)]
 mod molecular;
+#[allow(dead_code)]
+mod number_format;
 mod machine;
 mod recipe;
 mod recipes_data;
