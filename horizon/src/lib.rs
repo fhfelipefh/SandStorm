@@ -14,6 +14,10 @@ mod suit;
 mod brackish;
 #[allow(dead_code)]
 mod vibration;
+#[allow(dead_code)]
+mod radar;
+#[allow(dead_code)]
+mod seismic;
 mod machine;
 mod recipe;
 mod recipes_data;
