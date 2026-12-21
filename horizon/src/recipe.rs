@@ -174,3 +174,90 @@ mod tests {
         }
     }
 }
+
+#[cfg(test)]
+mod machine_recipe_registry_test {
+    use super::*;
+
+    fn all(machine: &str) -> Vec<&'static Recipe> {
+        recipes_for(machine).collect()
+    }
+
+    fn check(recipe: &Recipe, energy: u32, ticks: u32, slot0: usize, slot1: usize) {
+        assert_eq!(recipe.energy_cost, energy);
+        assert_eq!(recipe.process_ticks, ticks);
+        assert_eq!(recipe.slot0.len(), slot0);
+        assert_eq!(recipe.slot1.len(), slot1);
+    }
+
+    #[test]
+    fn test_printer3_d_recipes() {
+        let recipes = all("sandstorm:printer_3d");
+        assert!(!recipes.is_empty());
+        assert_eq!(recipes.len(), 13);
+        let expected = [
+            (200, 100, 1, 1),
+            (200, 100, 1, 2),
+            (200, 100, 1, 1),
+            (200, 300, 1, 1),
+            (200, 200, 1, 1),
+            (200, 200, 1, 1),
+            (150, 100, 1, 1),
+            (150, 150, 1, 1),
+            (150, 150, 1, 1),
+            (100, 60, 2, 2),
+            (180, 120, 1, 1),
+            (120, 80, 1, 1),
+            (150, 100, 1, 2),
+        ];
+        for (recipe, (energy, ticks, s0, s1)) in recipes.iter().zip(expected) {
+            check(recipe, energy, ticks, s0, s1);
+        }
+    }
+
+    #[test]
+    fn test_nanite_fabricator_recipes() {
+        let recipes = all("sandstorm:nanite_fabricator");
+        assert!(!recipes.is_empty());
+        assert_eq!(recipes.len(), 4);
+        check(recipes[0], 240, 120, 1, 2);
+        check(recipes[1], 240, 120, 1, 2);
+        check(recipes[2], 240, 1200, 1, 1);
+        check(recipes[3], 200, 100, 1, 1);
+    }
+
+    #[test]
+    fn test_molecular_modifier_recipes() {
+        let recipes = all("sandstorm:molecular_modifier");
+        assert!(!recipes.is_empty());
+        assert_eq!(recipes.len(), 12);
+        for recipe in recipes {
+            assert_eq!(recipe.energy_cost, 500);
+            assert_eq!(recipe.process_ticks, 50);
+            assert!(!recipe.slot0.is_empty());
+            assert_eq!(recipe.slot1.len(), 1);
+        }
+    }
+
+    #[test]
+    fn test_desalination_filter_recipes() {
+        let recipes = all("sandstorm:desalination_filter");
+        assert!(!recipes.is_empty());
+        assert_eq!(recipes.len(), 1);
+        check(recipes[0], 80, 80, 2, 1);
+    }
+
+    #[test]
+    fn test_atmospheric_carbon_extractor_recipes() {
+        let recipes = all("sandstorm:atmospheric_carbon_extractor");
+        assert!(!recipes.is_empty());
+        assert_eq!(recipes.len(), 2);
+        check(recipes[0], 24000, 1200, 0, 0);
+        check(recipes[1], 168000, 4800, 1, 0);
+    }
+
+    #[test]
+    fn test_unknown_machine_recipes() {
+        assert!(all("sandstorm:unknown").is_empty());
+    }
+}
