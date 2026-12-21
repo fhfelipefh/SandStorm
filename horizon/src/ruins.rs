@@ -57,7 +57,11 @@ pub fn java_roll(hash: u64) -> u64 {
 }
 
 pub fn ruin_kind(roll: u64, surface_y: i32) -> RuinKind {
-    if roll % PETRA_DUNGEON_RARITY == 0 {
+    ruin_kind_from(roll, surface_y, false)
+}
+
+pub fn ruin_kind_from(roll: u64, surface_y: i32, skip_petra: bool) -> RuinKind {
+    if !skip_petra && roll % PETRA_DUNGEON_RARITY == 0 {
         RuinKind::Petra
     } else if roll % MILITARY_LAB_RARITY == 0 {
         RuinKind::MilitaryLab
@@ -208,7 +212,21 @@ fn place_ruin_portion(host: &mut dyn ServerHost, target: [i32; 2], origin_chunk:
     let Some(surface_y) = heights.first().copied().flatten() else {
         return;
     };
-    match ruin_kind(roll, surface_y) {
+    let mut kind = ruin_kind(roll, surface_y);
+    let mut cliff = None;
+    if kind == RuinKind::Petra {
+        cliff = find_cliff(host, origin_chunk);
+        if cliff.is_none() {
+            kind = ruin_kind_from(roll, surface_y, true);
+        }
+    }
+    match kind {
+        RuinKind::Petra => {
+            if let Some((entrance, facing)) = cliff {
+                let cells = crate::petra_dungeon::petra_cells(facing, hash);
+                place_cells(host, target, entrance, &cells);
+            }
+        }
         RuinKind::Outpost => {
             let roof_y = surface_y - bury_depth(sample_x, sample_z);
             let center = [sample_x, roof_y - 5, sample_z];
@@ -262,6 +280,44 @@ fn place_floors(host: &mut dyn ServerHost, target: [i32; 2], xz: [i32; 2], spec:
         let y = spec.base_y + floor as i32 * crate::dungeon_shell::ROOM_SIZE;
         place_cells(host, target, [xz[0], y, xz[1]], &cells);
     }
+}
+
+pub fn find_cliff(host: &mut dyn ServerHost, chunk: [i32; 2]) -> Option<([i32; 3], crate::petra_facade::Facing)> {
+    use crate::petra_facade::Facing;
+    let cell = std::cell::RefCell::new(host);
+    let sampler = |x: i32, z: i32| -> i32 {
+        match cell.borrow_mut().surface_heights("minecraft:overworld", &[(x, z)], Heightmap::WorldSurface) {
+            Ok(values) => values.first().copied().flatten().unwrap_or(crate::mountain_cliff::NO_CHUNK),
+            Err(_) => crate::mountain_cliff::NO_CHUNK,
+        }
+    };
+    for local_x in (2..=13).step_by(3) {
+        for local_z in (2..=13).step_by(3) {
+            let x = chunk[0] * 16 + local_x;
+            let z = chunk[1] * 16 + local_z;
+            let surface = sampler(x, z);
+            if surface == crate::mountain_cliff::NO_CHUNK || surface < 80 {
+                continue;
+            }
+            for facing in [Facing::North, Facing::East, Facing::South, Facing::West] {
+                let step = facing.step();
+                let (fx, fz) = (x + step[0] * 10, z + step[1] * 10);
+                let front = sampler(fx, fz);
+                if front == crate::mountain_cliff::NO_CHUNK {
+                    continue;
+                }
+                let difference = surface - front;
+                if difference >= 35 {
+                    let back = facing.opposite().step();
+                    let entrance = [fx + back[0] * 4, front, fz + back[1] * 4];
+                    if crate::mountain_cliff::validate_encasement(&sampler, entrance, facing, 23, 27, 35, 10) {
+                        return Some((entrance, facing));
+                    }
+                }
+            }
+        }
+    }
+    None
 }
 
 #[cfg(test)]

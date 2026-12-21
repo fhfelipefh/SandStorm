@@ -59,8 +59,14 @@ pub fn component_cells(cell: &RotatedComponent, size: i32) -> Vec<Cell> {
 }
 
 pub fn build_grid(components: &[DungeonComponent], entrance: DungeonComponent, width: usize, depth: usize, seed: u64) -> Vec<Cell> {
+    build_grid_anchored(components, &[(width / 2, 0, entrance)], width, depth, seed)
+}
+
+pub fn build_grid_anchored(components: &[DungeonComponent], anchors: &[(usize, usize, DungeonComponent)], width: usize, depth: usize, seed: u64) -> Vec<Cell> {
     let mut solver = WaveFunctionCollapseSolver::new(width, depth, components);
-    solver.pin_anchor(width / 2, 0, entrance, DungeonRotation::None);
+    for (ax, az, component) in anchors {
+        solver.pin_anchor(*ax, *az, *component, DungeonRotation::None);
+    }
     let solution = solver.solve(&mut SplitMix(seed), 40);
     let mut out = Vec::new();
     for (gx, column) in solution.iter().enumerate() {
