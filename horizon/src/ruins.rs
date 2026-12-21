@@ -235,10 +235,16 @@ fn place_ruin_portion(host: &mut dyn ServerHost, target: [i32; 2], origin_chunk:
                 .flat_map(|dx| (-5..=5).flat_map(move |dz| (1..=(surface_y - roof_y)).map(move |h| Cell { offset: [dx, h + 5, dz], block: "minecraft:sand" })))
                 .collect();
             place_cells(host, target, center, &caps);
+            if target == origin_chunk {
+                enqueue_outpost_contents(center, roll);
+            }
         }
         RuinKind::Bunker => {
             let center = [sample_x, bunker_y(hash), sample_z];
             place_cells(host, target, center, &crate::ancient_bunker::bunker_cells());
+            if target == origin_chunk {
+                enqueue_bunker_contents(center, hash);
+            }
         }
         RuinKind::ComplexBunker => {
             let width = 3 + ((hash >> 26) % 4) as usize;
@@ -264,6 +270,32 @@ fn place_ruin_portion(host: &mut dyn ServerHost, target: [i32; 2], origin_chunk:
             place_floors(host, target, [sample_x, sample_z], spec, hash, crate::excavation_hive_catalog::components(), crate::excavation_hive_catalog::entrance());
         }
         _ => {}
+    }
+}
+
+pub fn enqueue_outpost_contents(center: [i32; 3], seed: u64) {
+    let mut random = crate::wfc::SplitMix(seed);
+    let chest = [center[0] + 3, center[1] + 1, center[2] + 2];
+    crate::loot::enqueue(crate::loot::fill_command(chest, &crate::loot::outpost_chest(&mut random)));
+    let (cx, cy, cz) = (center[0] as f64, center[1] as f64 + 1.0, center[2] as f64);
+    let spawns: [(&str, [f64; 3], bool); 6] = [
+        ("sandstorm:scrap_sentinel", [cx + 1.5, cy, cz + 1.5], true),
+        ("sandstorm:derelict_automaton", [cx - 1.5, cy, cz - 1.5], false),
+        ("sandstorm:cyber_hound", [cx + 2.0, cy, cz - 2.0], false),
+        ("sandstorm:laborer_unit", [cx - 2.5, cy, cz + 2.0], false),
+        ("sandstorm:scout_drone", [cx + 2.5, cy, cz + 2.0], false),
+        ("sandstorm:crawler_drone", [cx, cy, cz - 3.0], false),
+    ];
+    for (id, pos, dormant) in spawns {
+        crate::loot::enqueue(crate::loot::summon_command(id, pos, dormant));
+    }
+}
+
+pub fn enqueue_bunker_contents(center: [i32; 3], seed: u64) {
+    let mut random = crate::wfc::SplitMix(seed);
+    for offset in [[-3, 1, -3], [3, 1, 3]] {
+        let chest = [center[0] + offset[0], center[1] + offset[1], center[2] + offset[2]];
+        crate::loot::enqueue(crate::loot::fill_command(chest, &crate::loot::bunker_chest(&mut random)));
     }
 }
 
@@ -378,5 +410,20 @@ mod abandoned_outpost_generator_rules {
     #[test]
     fn dungeon_floor_spacing_matches_room_size() {
         assert_eq!(crate::dungeon_shell::ROOM_SIZE, 7);
+    }
+
+    #[test]
+    fn outpost_contents_queue_one_chest_and_six_spawns() {
+        while !crate::loot::drain_batch().is_empty() {}
+        enqueue_outpost_contents([0, 40, 0], 5);
+        let mut total = 0;
+        loop {
+            let batch = crate::loot::drain_batch();
+            if batch.is_empty() {
+                break;
+            }
+            total += batch.len();
+        }
+        assert_eq!(total, 7);
     }
 }

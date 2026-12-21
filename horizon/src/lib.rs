@@ -51,6 +51,7 @@ mod thermal_generator;
 mod ancient_bunker;
 mod bunker_catalog;
 mod wfc;
+mod loot;
 mod petra_dungeon;
 mod mountain_cliff;
 mod petra_facade;
@@ -69,7 +70,7 @@ mod recipe;
 mod recipes_data;
 mod runtime;
 
-use mod_api::{self, ChunkLoadEvent, Hooks, RegistrationContext, Registrar, ServerHost};
+use mod_api::{self, ChunkLoadEvent, Hooks, RegistrationContext, Registrar, ServerHost, ServerTickEvent};
 use runtime::{ChemicalRefineryPart, DesalinationPart, HydroponicPart, MachineConfig, MachinePart};
 
 const MACHINES: &[MachineConfig] = &[
@@ -83,6 +84,14 @@ struct SandStorm;
 
 #[mod_api::horizon_mod]
 impl Hooks for SandStorm {
+    fn server_tick(&self, host: &mut dyn ServerHost, _event: &mut ServerTickEvent<'_>) {
+        for (command, attempts) in loot::drain_batch() {
+            if !host.commands().run_command(&command) {
+                loot::requeue(command, attempts);
+            }
+        }
+    }
+
     fn chunk_load(&self, host: &mut dyn ServerHost, event: &mut ChunkLoadEvent<'_>) {
         spaceship::on_chunk_load(host, event);
         ruins::on_chunk_load(host, event);
