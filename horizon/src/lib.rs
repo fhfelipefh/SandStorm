@@ -4,6 +4,8 @@ mod hydroponic;
 mod chemical_refinery;
 #[allow(dead_code)]
 mod processor;
+#[allow(dead_code)]
+mod wireless;
 mod machine;
 mod recipe;
 mod recipes_data;
