@@ -40,7 +40,8 @@ class HorizonTestNameParityArchitectureTest {
             "MachineRecipeRegistryTest",
             "NumberFormatTest",
             "GameMetricsTrackerTest",
-            "IonSandstormTest"
+            "IonSandstormTest",
+            "SandStormConfigTest"
     );
 
     @Test

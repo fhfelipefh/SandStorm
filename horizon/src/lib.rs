@@ -35,6 +35,8 @@ mod number_format;
 #[allow(dead_code)]
 mod metrics;
 mod ion_sandstorm;
+#[allow(dead_code)]
+mod config;
 mod machine;
 mod recipe;
 mod recipes_data;
