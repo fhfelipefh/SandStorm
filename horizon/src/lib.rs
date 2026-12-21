@@ -9,8 +9,9 @@ use mod_api::{self, Hooks, RegistrationContext, Registrar};
 use runtime::{MachineConfig, MachinePart};
 
 const MACHINES: &[MachineConfig] = &[
-    MachineConfig { name: "printer_3d", max_progress: 100, input0: 0, input1: 1, output: 2, battery: 3 },
-    MachineConfig { name: "nanite_fabricator", max_progress: 120, input0: 0, input1: 1, output: 2, battery: 3 },
+    MachineConfig { name: "printer_3d", max_progress: 100, input0: 0, input1: Some(1), output: 2, battery: 3 },
+    MachineConfig { name: "nanite_fabricator", max_progress: 120, input0: 0, input1: Some(1), output: 2, battery: 3 },
+    MachineConfig { name: "material_deconstructor", max_progress: 50, input0: 0, input1: None, output: 1, battery: 2 },
 ];
 
 #[derive(Default)]

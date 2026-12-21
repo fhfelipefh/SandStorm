@@ -10,7 +10,7 @@ pub struct MachineConfig {
     pub name: &'static str,
     pub max_progress: i32,
     pub input0: usize,
-    pub input1: usize,
+    pub input1: Option<usize>,
     pub output: usize,
     pub battery: usize,
 }
@@ -76,7 +76,7 @@ impl BlockEntityPart for MachinePart {
         }
 
         let in0 = describe(host, &fields.items[config.input0]);
-        let in1 = describe(host, &fields.items[config.input1]);
+        let in1 = config.input1.and_then(|slot| describe(host, &fields.items[slot]));
         let out = describe(host, &fields.items[config.output]);
         let max_stack = |item: &str| {
             Identifier::parse(item)
@@ -91,7 +91,9 @@ impl BlockEntityPart for MachinePart {
         if outcome == TickOutcome::Completed {
             if let Some(recipe) = recipe {
                 consume_input(&mut fields.items[config.input0], recipe.slot0.is_empty());
-                consume_input(&mut fields.items[config.input1], recipe.slot1.is_empty());
+                if let Some(slot) = config.input1 {
+                    consume_input(&mut fields.items[slot], recipe.slot1.is_empty());
+                }
                 let produced = Identifier::parse(recipe.output.item).ok().and_then(|id| host.item_key(&id));
                 deliver_output(&mut fields.items[config.output], produced, recipe.output.count);
             }
