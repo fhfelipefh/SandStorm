@@ -305,6 +305,104 @@ pub fn keep_shell(ox: i32, oy: i32, oz: i32) -> Vec<Placed> {
     out
 }
 
+pub fn keep_interior(ox: i32, oy: i32, oz: i32) -> Vec<Placed> {
+    let mut out = Vec::new();
+    for (px0, pz0) in [(ox - 8, oz - 8), (ox + 8, oz - 8), (ox - 8, oz + 4), (ox + 8, oz + 4)] {
+        for y in 1..=15 {
+            for px in -1i32..=1 {
+                for pz in -1i32..=1 {
+                    let block = if y == 1 || y == 15 || px == 0 || pz == 0 { "minecraft:chiseled_stone_bricks" } else { "minecraft:stone_bricks" };
+                    put(&mut out, [px0 + px, oy + y, pz0 + pz], block);
+                }
+            }
+        }
+    }
+    for z in (oz - 16)..=(oz + 11) {
+        for dx in -1..=1 {
+            put(&mut out, [ox + dx, oy, z], if dx == 0 { "minecraft:gold_block" } else { "minecraft:polished_blackstone" });
+        }
+    }
+    let throne_z = oz - 18;
+    for dx in -3..=3 {
+        for dz in -2..=1 {
+            put(&mut out, [ox + dx, oy + 1, throne_z + dz], "minecraft:polished_blackstone");
+        }
+    }
+    for dx in -2..=2 {
+        for dz in -1..=1 {
+            put(&mut out, [ox + dx, oy + 2, throne_z + dz], "minecraft:polished_blackstone");
+        }
+    }
+    put(&mut out, [ox, oy + 3, throne_z], "minecraft:polished_blackstone_stairs");
+    put(&mut out, [ox, oy + 4, throne_z - 1], "minecraft:gold_block");
+    put(&mut out, [ox - 1, oy + 3, throne_z], "minecraft:gold_block");
+    put(&mut out, [ox + 1, oy + 3, throne_z], "minecraft:gold_block");
+    for cx in [ox - 5, ox + 5] {
+        for y in 11..=15 {
+            put(&mut out, [cx, oy + y, oz - 2], "minecraft:iron_bars");
+        }
+        put(&mut out, [cx, oy + 10, oz - 2], "minecraft:sea_lantern");
+    }
+    put(&mut out, [ox + 12, oy + 17, oz - 10], "minecraft:chest");
+    put(&mut out, [ox + 12, oy + 17, oz - 8], "minecraft:chest");
+    let (lib_x, lib_z) = (ox - 12, oz - 10);
+    for dx in -2..=2 {
+        for dy in 1..=4 {
+            put(&mut out, [lib_x + dx, oy + 16 + dy, lib_z], "minecraft:bookshelf");
+        }
+    }
+    put(&mut out, [lib_x, oy + 17, lib_z + 2], "minecraft:enchanting_table");
+    put(&mut out, [lib_x + 2, oy + 17, lib_z + 2], "minecraft:brewing_stand");
+    for (kx, kz) in [(ox - 18, oz - 22), (ox + 18, oz - 22), (ox - 18, oz + 12), (ox + 18, oz + 12)] {
+        out.extend(cylindrical_tower(kx, kz, oy, 38, 5.0, 3.5, 12));
+    }
+    out
+}
+
+pub fn celestial_spire(ox: i32, oy: i32, oz: i32) -> Vec<Placed> {
+    let (cx, cz) = (ox, oz - 4);
+    let start_y = oy + 28;
+    let wall_height = 22;
+    let mut out = cylindrical_tower(cx, cz, start_y, wall_height, 5.5, 4.0, 14);
+    let observation_y = start_y + wall_height;
+    put(&mut out, [cx, observation_y + 1, cz], "minecraft:beacon");
+    put(&mut out, [cx, observation_y, cz], "minecraft:netherite_block");
+    put(&mut out, [cx + 2, observation_y + 1, cz], "minecraft:chest");
+    out
+}
+
+pub fn foliage_and_details(ox: i32, oy: i32, oz: i32) -> Vec<Placed> {
+    let mut out = Vec::new();
+    let mut dx = -38;
+    while dx <= 38 {
+        for y in 1..=6 {
+            if (dx + y) % 3 == 0 {
+                put(&mut out, [ox + dx, oy + y, oz + 37], "minecraft:vine[north=true]");
+            }
+        }
+        dx += 4;
+    }
+    for (sx, sz) in [(ox - 30, oz + 38), (ox + 30, oz + 38), (ox - 12, oz + 38), (ox + 12, oz + 38), (ox - 20, oz + 14), (ox + 20, oz + 14)] {
+        put(&mut out, [sx, oy + 1, sz], "minecraft:oak_leaves");
+        put(&mut out, [sx, oy + 2, sz], "minecraft:azalea_leaves");
+    }
+    out
+}
+
+pub fn generate_all(ox: i32, oy: i32, oz: i32) -> Vec<Placed> {
+    let mut out = courtyard_floor(ox, oy, oz);
+    out.extend(outer_curtain_walls(ox, oy, oz));
+    out.extend(corner_bastions(ox, oy, oz));
+    out.extend(south_gatehouse_towers(ox, oy, oz));
+    out.extend(south_gatehouse_body(ox, oy, oz));
+    out.extend(outer_courtyard(ox, oy, oz));
+    out.extend(keep_shell(ox, oy, oz));
+    out.extend(keep_interior(ox, oy, oz));
+    out.extend(celestial_spire(ox, oy, oz));
+    out.extend(foliage_and_details(ox, oy, oz));
+    out
+}
+
 #[cfg(test)]
 mod colossal_castle_generator_test {
     use super::*;
@@ -372,5 +470,19 @@ mod colossal_castle_generator_test {
     fn keep_main_gate_is_open_on_south_face() {
         let k = keep_shell(0, 64, 0);
         assert!(k.iter().any(|p| p.pos == [0, 65, 12] && p.block == "minecraft:air"));
+    }
+
+    #[test]
+    fn keep_interior_has_throne_beacon_and_treasury() {
+        let k = keep_interior(0, 64, 0);
+        assert!(k.iter().any(|p| p.block == "minecraft:polished_blackstone_stairs"));
+        assert_eq!(k.iter().filter(|p| p.block == "minecraft:chest").count(), 2);
+        assert!(celestial_spire(0, 64, 0).iter().any(|p| p.block == "minecraft:beacon"));
+    }
+
+    #[test]
+    fn foliage_and_full_generation_are_populated() {
+        assert_eq!(foliage_and_details(0, 64, 0).iter().filter(|p| p.block == "minecraft:azalea_leaves").count(), 6);
+        assert!(generate_all(0, 64, 0).len() > 20000);
     }
 }
