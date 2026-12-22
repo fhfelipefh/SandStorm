@@ -222,13 +222,25 @@ fn guide(host: &mut dyn ServerHost, player: PlayerRef, stack: &ItemStack, record
         (f64::from(record.pos[0]) + 0.5 - at[0]).powi(2) + (f64::from(record.pos[2]) + 0.5 - at[2]).powi(2)
     };
     let selected = util::text(&more_inventory::data(stack), "target_uuid");
+    let Some(here) = player.level(host).map(|level| level.dimension_id()) else {
+        return;
+    };
+    let prefix = format!("{here}:");
     let record = records
         .iter()
         .find(|record| record.id == selected)
-        .or_else(|| records.iter().min_by(|a, b| flat(a).total_cmp(&flat(b))));
+        .or_else(|| {
+            records.iter().filter(|record| record.id.starts_with(&prefix)).min_by(|a, b| flat(a).total_cmp(&flat(b)))
+        });
     let Some(record) = record else {
         return;
     };
+    if !record.id.starts_with(&prefix) {
+        let warning = Text::translate("message.sandstorm.signal_tracker.other_dimension", Vec::new());
+        let line = Text::literal(format!("§3[TRACKER] §e\"{}\" §c", record.name)).append(warning);
+        let _ = player.action_bar(host, line);
+        return;
+    }
     let dx = f64::from(record.pos[0]) + 0.5 - at[0];
     let dz = f64::from(record.pos[2]) + 0.5 - at[2];
     let distance = flat(record).sqrt().round() as i32;

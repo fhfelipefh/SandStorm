@@ -110,6 +110,10 @@ mod block_contact;
 mod block_interact;
 mod block_menu;
 mod entity_sizes;
+mod entity_voices;
+mod growth;
+mod vanilla_tweaks;
+mod neural_lance;
 mod proc_common;
 mod proc_power;
 mod proc_furnace;
@@ -178,6 +182,8 @@ const MACHINES: &[MachineConfig] = &[
 ];
 
 mod sys_clone;
+mod tooltips;
+mod tooltips_data;
 mod ui2_canvas;
 mod ui2_cryo;
 mod ui2_cyborg;
@@ -401,10 +407,15 @@ impl Hooks for SandStorm {
         ui2_radar::register(r);
         ui2_cyborg::register(r);
         ui2_storm::register(r);
+        tooltips::register(r);
+        growth::register(r);
+        neural_lance::register(r);
     }
 
     fn server_stopped(&self, _: &mut dyn ServerHost, _: &mut mod_api::ServerStoppedEvent) {
         event_weather::reset();
+        entity_voices::reset();
+        neural_lance::reset();
         event_seismic::reset();
         event_suit::reset();
         item_sim::reset();
@@ -451,7 +462,7 @@ impl Hooks for SandStorm {
                 return mod_api::Flow::Cancel;
             }
             sys_quest::right_click_block(host, event.click);
-            if block_menu::open(host, event.click) {
+            if proc_water::click_condenser(host, event.click) || block_menu::open(host, event.click) {
                 *event.cancellation_result = mod_api::InteractionResult::Success;
                 return mod_api::Flow::Cancel;
             }
@@ -505,7 +516,15 @@ impl Hooks for SandStorm {
         if spaceship::refuses_join(host, event) {
             return mod_api::Flow::Cancel;
         }
+        vanilla_tweaks::hardy_horse(host, event);
         entity_mobs::on_join(host, event);
+        mod_api::Flow::Continue
+    }
+
+    fn living_change_target(&self, host: &dyn mod_api::Host, event: &mut mod_api::LivingChangeTargetEvent<'_>) -> mod_api::Flow {
+        if vanilla_tweaks::spare_companions(host, event) {
+            return mod_api::Flow::Cancel;
+        }
         mod_api::Flow::Continue
     }
 

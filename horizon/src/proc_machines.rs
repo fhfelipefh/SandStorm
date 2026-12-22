@@ -1,3 +1,4 @@
+use crate::proc_common::{HudLine, hud_line};
 use crate::machine::{MachineState, TickOutcome, fuel_energy};
 use crate::molecular;
 use crate::proc_common::{
@@ -8,11 +9,12 @@ use crate::proc_power::draw_power;
 use mod_api::item::containers::ModBlockEntityFields as Fields;
 use mod_api::{Compound, ItemKey, ItemStack, ServerHost, Tag};
 
-pub fn power_hud(data: &[i32]) -> Vec<String> {
+pub fn power_hud(data: &[i32]) -> Vec<HudLine> {
     let value = |index: usize| data.get(index).copied().unwrap_or(0);
+    let progress = if value(3) > 0 { value(2) * 100 / value(3) } else { 0 };
     vec![
-        format!("FE {}/{}", value(0), value(1)),
-        format!("Progresso {}%", if value(3) > 0 { value(2) * 100 / value(3) } else { 0 }),
+        hud_line("energy_of", vec![value(0).to_string(), value(1).to_string()]),
+        hud_line("progress", vec![progress.to_string()]),
     ]
 }
 
@@ -59,7 +61,7 @@ impl Machine for AutoAssemblyLine {
         }
     }
 
-    fn hud(&self, data: &[i32]) -> Vec<String> {
+    fn hud(&self, data: &[i32]) -> Vec<HudLine> {
         power_hud(data)
     }
 
@@ -74,7 +76,7 @@ impl Machine for AutoAssemblyLine {
             shrink(&mut fields.items[0]);
             put(host, &mut fields.items[1], ASSEMBLY_OUTPUT, 1);
             if let Some(level) = level_in_place(host) {
-                sound(host, level, "sandstorm:block.assembly.construct", pos, 0.8, 1.0);
+                sound(host, level, "sandstorm:block.assembly_bay.construct", pos, 0.8, 1.0);
                 sound(host, level, "minecraft:block.anvil.use", pos, 0.6, 1.4);
                 sound(host, level, "minecraft:block.crafter.craft", pos, 0.75, 0.95);
                 particles(host, level, "minecraft:poof", center(pos, 0.7), [0.2, 0.1, 0.2], 0.03, 6);
@@ -144,7 +146,7 @@ impl Machine for BioreactorVat {
         }
     }
 
-    fn hud(&self, data: &[i32]) -> Vec<String> {
+    fn hud(&self, data: &[i32]) -> Vec<HudLine> {
         power_hud(data)
     }
 
@@ -228,9 +230,9 @@ impl Machine for CarbonExtractor {
         }
     }
 
-    fn hud(&self, data: &[i32]) -> Vec<String> {
+    fn hud(&self, data: &[i32]) -> Vec<HudLine> {
         let mut lines = power_hud(data);
-        lines.push(format!("Combustao +{}", data.get(4).copied().unwrap_or(0)));
+        lines.push(hud_line("combustion", vec![data.get(4).copied().unwrap_or(0).to_string()]));
         lines
     }
 
@@ -345,7 +347,7 @@ impl Machine for MolecularModifier {
         }
     }
 
-    fn hud(&self, data: &[i32]) -> Vec<String> {
+    fn hud(&self, data: &[i32]) -> Vec<HudLine> {
         power_hud(data)
     }
 

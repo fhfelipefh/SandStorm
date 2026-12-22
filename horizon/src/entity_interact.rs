@@ -5,7 +5,7 @@ use crate::entity_mobs::{set_allegiance, wake_from_repair};
 use crate::entity_rules::Species;
 use crate::entity_world::*;
 use crate::item_suit;
-use mod_api::{EntityInteractEvent, EntityRef, Hand, HostSide, InteractionResult, PlayerRef, ServerHost};
+use mod_api::{Text, EntityInteractEvent, EntityRef, Hand, HostSide, InteractionResult, PlayerRef, ServerHost};
 
 const REPROGRAM_COST: i64 = 4000;
 
@@ -133,6 +133,20 @@ fn state_of(memory: &Memory, player: Option<u128>, ridden: bool) -> Target {
     Target { owned: owner.is_some() || memory.flag("overridden"), mine: owner.is_some() && owner == player, deactivated: memory.flag("deactivated"), ridden }
 }
 
+pub fn finish_override(host: &mut dyn ServerHost, entity: EntityRef, player: PlayerRef, hand: Hand) {
+    let kind = crate::entity_world::kind_id(host, entity);
+    let Some(species) = Species::from_id(&kind) else { return };
+    let Some(mut memory) = load(host, entity) else { return };
+    if state_of(&memory, None, false).owned {
+        return;
+    }
+    apply(host, species, entity, player, hand, Action::Override, &mut memory);
+    store(host, entity, memory);
+    let name = Text::translate(format!("entity.{}", kind.replace(':', ".")), Vec::new());
+    let line = Text::translate("message.sandstorm.override_success", vec![name]);
+    let _ = player.tell(host, line);
+}
+
 fn apply(host: &mut dyn ServerHost, species: Species, entity: EntityRef, player: PlayerRef, hand: Hand, action: Action, memory: &mut Memory) {
     let level = entity.level(host);
     let pos = position(host, entity);
@@ -210,22 +224,31 @@ fn apply(host: &mut dyn ServerHost, species: Species, entity: EntityRef, player:
                 }
                 consume(host, player, hand);
                 feedback(host, "minecraft:block.anvil.use");
+                if species == Species::CyberSteed {
+                    tell(host, player, "message.sandstorm.cyber_steed_upgrade_installed");
+                }
             }
         }
         Action::Dismantle => {
+            let mut removed = false;
             for (module, item) in [("turret", "sonic_turret"), ("battery", "battery"), ("overdrive", "speed"), ("cargo", "cargo")] {
                 if memory.flag(module) {
                     memory.set_flag(module, false);
+                    removed = true;
                     if let Some(stack) = item_stack(host, &format!("sandstorm:steed_upgrade_{item}"), 1) {
                         let _ = entity.spawn_at_location(host, stack, 0.5);
                     }
                 }
             }
             feedback(host, "minecraft:block.smithing_table.use");
+            let outcome = if removed { "upgrades_dismantled" } else { "no_upgrades" };
+            tell(host, player, &format!("message.sandstorm.cyber_steed_{outcome}"));
         }
         Action::ToggleSit => {
             let sitting = !memory.flag("sitting");
             memory.set_flag("sitting", sitting);
+            let servo = if sitting { "retract" } else { "expand" };
+            feedback(host, &format!("sandstorm:entity.cyber_companion.servo_{servo}"));
             if species == Species::CyberHound {
                 tell(host, player, if sitting { "message.sandstorm.cyber_hound_standby" } else { "message.sandstorm.cyber_hound_active" });
             }
@@ -266,6 +289,10 @@ pub fn on_interact(side: HostSide, event: &mut EntityInteractEvent<'_>) -> Optio
     if action == Action::Nothing {
         let key = refusal(species, &item, state_of(&memory, Some(player.uuid()), ridden))?;
         tell(host, player, key);
+        return Some(InteractionResult::Success);
+    }
+    if action == Action::Override {
+        crate::neural_lance::begin(host, player.entity(), entity, event.hand);
         return Some(InteractionResult::Success);
     }
     apply(host, species, entity, player, event.hand, action, &mut memory);

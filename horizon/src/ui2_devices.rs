@@ -14,17 +14,15 @@ const SPIRE_ENERGY: [f32; 4] = [8.0, 17.0, 160.0, 6.0];
 const RADAR: [f32; 4] = [8.0, 25.0, 56.0, 58.0];
 const PROBE: [f32; 2] = [152.0, 46.0];
 const ORDERS: [(&str, u32); 4] = [
-    ("CONVERGÊNCIA", 0xFF00_E5FF),
-    ("EVACUAÇÃO", 0xFFFF_1744),
-    ("COORDENAÇÃO", 0xFF00_E676),
-    ("PRONTIDÃO", 0xFFFF_B300),
+    ("converge", 0xFF00_E5FF),
+    ("evacuate", 0xFFFF_1744),
+    ("coordinate", 0xFF00_E676),
+    ("standby", 0xFFFF_B300),
 ];
-const ORDER_TIPS: [[&str; 3]; 4] = [
-    ["§bConvergência", "§7Todos os ciborgues livres", "§7convergem ao local."],
-    ["§cEvacuação", "§7Força retorno imediato de", "§7todo o enxame às docas."],
-    ["§aCoordenação", "§7Otimização equilibrada", "§7de tarefas sem bloqueios."],
-    ["§eModo Standby", "§7Pausa imediata de rotinas", "§7e economia de energia WPT."],
-];
+
+fn spire_lines(host: &dyn ClientHost, prefix: &str) -> Vec<String> {
+    (0..3).map(|line| tr(host, &format!("gui.sandstorm.hz.spire.{prefix}.{line}"))).collect()
+}
 
 fn value(data: &[i32], index: usize) -> i32 {
     data.get(index).copied().unwrap_or(0)
@@ -144,7 +142,8 @@ impl View for SpireView {
             let color = if node % 2 == 0 { 0xFF00_E676 } else { 0xFFFF_B300 };
             canvas.fill([at[0] - 1.0, at[1] - 1.0, 2.0, 2.0], color);
         }
-        canvas.fit(&format!("CIBORGUES: {count}"), [11.0, 27.0], 52.0, 0xFF76_FF03);
+        let cyborgs = trf(host, "gui.sandstorm.hz.spire.cyborgs", &[count.to_string()]);
+        canvas.fit(&cyborgs, [11.0, 27.0], 52.0, 0xFF76_FF03);
         for (index, (name, accent)) in ORDERS.iter().enumerate() {
             let selected = i32::try_from(index) == Ok(order);
             let rect = order_button(index);
@@ -155,34 +154,32 @@ impl View for SpireView {
             };
             canvas.fill(rect, back);
             canvas.outline(rect, border);
-            let text = if selected { format!("▶ {name}") } else { (*name).to_owned() };
+            let name = tr(host, &format!("gui.sandstorm.hz.spire.order.{name}"));
+            let text = if selected { format!("▶ {name}") } else { name };
             canvas.fit(&text, [rect[0] + 4.0, rect[1] + 2.0], rect[2] - 8.0, color);
         }
         let (status, color) = if threat {
-            ("§c⚠ ALERTA SÍSMICO", 0xFFFF_1744)
+            ("gui.sandstorm.hz.spire.seismic_alert", 0xFFFF_1744)
         } else {
-            ("§a● SÍSMICO: SEGURO", 0xFF76_FF03)
+            ("gui.sandstorm.hz.spire.seismic_safe", 0xFF76_FF03)
         };
-        canvas.fit(status, [68.0, 84.0], 100.0, color);
+        canvas.fit(&tr(host, status), [68.0, 84.0], 100.0, color);
     }
 
     fn click(&self, _: &[i32], at: [f32; 2]) -> Option<i32> {
         (0..ORDERS.len()).find(|index| contains(order_button(*index), at)).map(|index| index as i32)
     }
 
-    fn tooltip(&self, _: &dyn ClientHost, data: &[i32], at: [f32; 2]) -> Vec<String> {
+    fn tooltip(&self, host: &dyn ClientHost, data: &[i32], at: [f32; 2]) -> Vec<String> {
         if contains(SPIRE_ENERGY, at) {
-            let stored = compact(join(data, 0));
-            let max = compact(i64::from(SPIRE_CAPACITY));
-            vec![format!("Capacitor WPT Torre: {stored} / {max} J")]
+            let args = [compact(join(data, 0)), compact(i64::from(SPIRE_CAPACITY))];
+            vec![trf(host, "gui.sandstorm.hz.spire.capacitor", &args)]
         } else if contains(RADAR, at) {
-            ["§bRadar Holo-Tático (Raio: 64m)", "§7Detecta telemetria de ciborgues", "§7e anomalias sísmicas."]
-                .map(str::to_owned)
-                .to_vec()
+            spire_lines(host, "radar")
         } else {
             self.click(data, at)
-                .and_then(|index| ORDER_TIPS.get(index as usize))
-                .map_or_else(Vec::new, |lines| lines.map(str::to_owned).to_vec())
+                .and_then(|index| ORDERS.get(index as usize))
+                .map_or_else(Vec::new, |(name, _)| spire_lines(host, &format!("tip.{name}")))
         }
     }
 }

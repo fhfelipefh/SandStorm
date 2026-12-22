@@ -4,33 +4,38 @@ Auditoria estática de 2026-12-22, por busca de identificadores, chaves de tradu
 
 Caminhos relativos a `src/main/java/com/fhfelipefh/sandstorm/` (cliente: `src/client/java/.../sandstorm/`). Coluna API: "sim" indica que o porte já usa o recurso necessário; "não verificado" indica que a API não foi consultada.
 
-## Corrigido nesta rodada
+## Corrigido na primeira rodada
 
 - `content/block/SeismicResonanceCatalystBlock.java:28`: o catalisador não fazia nada ao ser usado; agora invoca o Verme Ápice abaixo de y=0 ou avisa a profundidade.
 - `content/block/FiberglassSlabBlock.java:16` e `FiberglassPaneBlock.java:16`: faltava a redução de dano de queda.
 - `content/block/XenoGrassBlock.java:41`: faltava o drop extra de 1 a 2 sementes fora do criativo (a quantidade no porte segue o tempo do mundo).
 - `content/item/ReprogrammerToolItem.java:83`, `entity/CyberHoundEntity.java:319`, `entity/CyberSteedEntity.java:551`, `item/NeuralOverrideLanceItem.java:56`: faltavam os avisos de "já domado", firewall da toupeira e "já sobrescrito".
 
+## Fechado na segunda rodada
+
+Verificado só por `cargo test` e `cargo horizon-mod check`; nada foi conferido no jogo.
+
+- Fichas técnicas no Shift e linhas de descrição dos itens (`src/tooltips.rs`; dados gerados do Java por `tools/horizon_sync.py`).
+- HUD das máquinas, console de enxame, cápsula de sono e disk drive traduzidos em pt_br, en_us e es_es.
+- Vozes dos mobs (`src/entity_voices.rs`). Os mobs ficam `silent` para calar a voz do modelo vanilla, o que também cala os passos vanilla.
+- Sons do mod: ids de evento errados corrigidos (Verme, abutre, Megazord, escavadeira, lança, assembly bay) e sons que faltavam ligados.
+- Condensador enche garrafa e balde; quartzo brotante cresce; xeno grama converte e se espalha.
+- Lança neural exige segurar (`src/neural_lance.rs`). Começa pela interação com a entidade, então só dentro do alcance normal de interação (no Java, 6 blocos).
+- Avisos do cavalo cibernético (melhoria instalada, desmontadas, sem melhorias), da cápsula quântica e do rastreador em outra dimensão; lente no traje vestido; queda dos cavalos vanilla; lobos não miram companheiros.
+
 ## Lacunas abertas
 
-| Java | O que falta | API |
+| Java | O que falta | Motivo |
 |---|---|---|
-| `content/technical/TechnicalSpecificationRegistry.java` e `client/tooltip/SandStormTechnicalTooltipHandler.java:25` | Ficha técnica no Shift (cerca de 100 chaves). Só a mochila de energia tem tooltip de item no porte. | Sim (`ItemPart::tooltip`); leitura do Shift não verificada |
-| `content/item/*` (`appendHoverText`) | Linhas de descrição dos itens (`tooltip.sandstorm.*.desc*`). | Sim |
-| `client/gui/*Screen.java` | Telas das máquinas usam texto fixo em português; en_us e es_es não são respeitados (quase todas as chaves `gui.sandstorm.*`). | Sim (o porte já traduz em algumas telas) |
-| `content/entity/*Entity.java` (`getAmbientSound`, `getHurtSound`, `getDeathSound`; 21 classes) | Vozes dos mobs. Nenhum som de papagaio, phantom ou ravager no porte. | Sim (tocar som nos eventos e no tick); voz nativa não verificada |
-| Registro de sons do mod | 18 sons nunca tocados: impressora 3D, dessalinizador, fabricador de nanitos, assembly bay, relé WPT, laser e camada do construtor, drone de carga, escavadeira, servos, abutre, lança de fibra, passo do Megazord, ataque do verme. | Sim |
-| `content/block/DewCondenserBlock.java:90` | Encher garrafa ou balde clicando no condensador, e o aviso de vazio. | Sim (`use_item_on`) |
-| `content/block/BuddingPiezoQuartzBlock.java:19` | Quartzo brotante não cresce. | Provável (`random_tick`); ticks aleatórios no bloco não verificados |
-| `content/block/XenoGrassBlock.java:21` | Xeno grama não converte areia em terra nem se espalha. | Provável, mesma ressalva |
-| `content/item/NeuralOverrideLanceItem.java:52` | Override é instantâneo; no Java exige segurar, com feixe, sino, desgaste e mensagem de sucesso. | Não verificado para entidade sob a mira |
-| `content/entity/CyberSteedEntity.java:217,478,572,650,654` | Avisos de sem carga, melhoria instalada, exige override, melhorias desmontadas e sem melhorias. | Sim |
-| `content/item/AdvancedRefractionLensItem.java:65` | Instalar a lente no traje usando o item com o peitoral vestido. | Sim |
-| `content/item/SignalTrackerItem.java:95` | Aviso de alvo em outra dimensão. | Sim |
-| `content/block/entity/QuantumSleeperPodBlockEntity.java:167,176` | Avisos de biomonitor estável e sem nutrientes ou energia. | Sim |
-| `content/world/ShowcaseAutomation.java:600-930` e `content/world/ExhibitionGalleryManager.java:145` | Comandos de showcase, cinemática e galeria (`sandstorm_vault`, `sandstorm_cinematic`, `build_gallery` etc.). | Sim para comandos; câmera cinemática não verificada |
-| `mixin/AbstractHorseMixin.java`, `mixin/WolfCompanionSafetyMixin.java` | Sem equivalente encontrado por nome (ajustes de cavalo; lobos não atacarem companheiros). Confirmar. | Não verificado |
-| `client/mixin/ToastManagerMixin.java`, `TutorialMixin.java`, `ChatComponentAdaptiveMixin.java`, `HudAdaptiveTextMixin.java` | Sem equivalente encontrado por nome (supressão de toasts e tutorial; texto adaptativo). Confirmar. | Não verificado |
+| `content/world/ShowcaseAutomation.java` e `ExhibitionGalleryManager.java` | Comandos de showcase, cinemática e galeria. | Não portado: cerca de 7.000 linhas de demonstração, sem efeito na jogabilidade. A API registra comandos; câmera cinemática não verificada. |
+| `client/gui/*Screen.java` | Rótulos que o Java mostra e o porte não desenha (datapad, incubadora, acumulador, trocador de calor, condensador, dessalinizador, irrigação). | Não portado: exige redesenhar essas telas, não é só tradução. |
+| `client` (`SpaceSuitClientTooltip`) | Tooltip do traje espacial. | Não portado; a API permite. |
+| `lang` | Linhas de tooltip de 5 chips e 4 comidas. | As chaves não existem nos arquivos de idioma do Java. |
+| `content/entity/CyberSteedEntity.java` | Avisos de sem carga e de exige override. | Não portado; não foram localizados os pontos equivalentes. |
+| `mixin/AbstractHorseMixin.java` | Montar correndo, dano reduzido ao passageiro e não abrir o inventário. | Só os atributos de queda foram portados; o resto não foi verificado na API. |
+| `client/mixin/ToastManagerMixin.java`, `TutorialMixin.java`, `ChatComponentAdaptiveMixin.java`, `HudAdaptiveTextMixin.java` | Supressão de toasts e tutorial; texto adaptativo. | Não verificado. |
+
+`entity.cargo_drone.flight` existe em `sounds.json`, mas o Java também nunca o toca.
 
 As limitações já conhecidas estão em `RETOMADA.md` e não foram repetidas.
 

@@ -1,17 +1,79 @@
+use crate::proc_common::{HudLine, hud_line};
 use crate::dew_condenser::{self, DewCondenser, Fill, Held};
 use crate::irrigation;
 use crate::machine::fuel_energy;
 use crate::proc_common::{
-    ItemSet, Machine, NEIGHBORS, block_id, center, count, fits, item_id, level_in_place, offset, particles, put, read_int,
+    key_of, ItemSet, Machine, NEIGHBORS, block_id, center, count, fits, item_id, level_in_place, offset, particles, put, read_int,
     read_tank, set_state, shrink, sound, write_int, write_tank,
 };
 use mod_api::item::containers::ModBlockEntityFields as Fields;
 use mod_api::{
-    HostBlockStates,    Compound, Direction, FLUIDS, FluidResource, FluidStack, HostTransaction, ItemKey, LevelRef, ServerHost, Tag,
+    BlockClick, Hand, HostBlockStates, ItemStack, Text, Compound, Direction, FLUIDS, FluidResource, FluidStack, HostTransaction, ItemKey, LevelRef, ServerHost, Tag,
 };
 use std::collections::{HashSet, VecDeque};
+use std::sync::Mutex;
 
 const WATER: &str = "minecraft:water";
+
+struct Pour {
+    pos: [i32; 3],
+    player: u128,
+    hand: Hand,
+}
+
+static POURS: Mutex<Vec<Pour>> = Mutex::new(Vec::new());
+
+fn vessel(item: &str) -> Option<(i32, &'static str, &'static str)> {
+    match item {
+        "minecraft:glass_bottle" => Some((250, "sandstorm:potable_water_bottle", "minecraft:item.bottle.fill")),
+        "minecraft:bucket" => Some((1000, "minecraft:water_bucket", "minecraft:item.bucket.fill")),
+        _ => None,
+    }
+}
+
+pub fn click_condenser(host: &mut dyn ServerHost, click: &BlockClick<'_>) -> bool {
+    let holds = click.stack.is_some_and(|stack| vessel(&stack.item().id(host)).is_some());
+    let condenser = host
+        .player(click.player)
+        .and_then(|player| player.level(host))
+        .is_some_and(|level| block_id(host, level, click.pos) == "sandstorm:dew_condenser");
+    if holds && condenser && let Ok(mut pours) = POURS.lock() {
+        pours.push(Pour { pos: click.pos, player: click.player, hand: click.hand });
+        return true;
+    }
+    false
+}
+
+fn take_pours(pos: [i32; 3]) -> Vec<Pour> {
+    let Ok(mut pours) = POURS.lock() else { return Vec::new() };
+    let (here, rest) = std::mem::take(&mut *pours).into_iter().partition(|pour| pour.pos == pos);
+    *pours = rest;
+    here
+}
+
+fn serve(host: &mut dyn ServerHost, level: LevelRef, pour: &Pour, condenser: &mut DewCondenser) {
+    let Some(player) = host.player(pour.player) else { return };
+    let Some(living) = host.living(player.entity()) else { return };
+    let Some(held) = living.hand_item(host, pour.hand) else { return };
+    let Some((amount, filled, noise)) = vessel(&held.item().id(host)) else { return };
+    if condenser.water() < amount {
+        let _ = player.action_bar(host, Text::translate("message.sandstorm.dew_condenser_empty", Vec::new()));
+        return;
+    }
+    condenser.drain(amount);
+    sound(host, level, noise, pour.pos, 1.0, 1.0);
+    if player.is_creative(host) == Some(true) {
+        return;
+    }
+    let Some(full) = key_of(host, filled).and_then(|key| ItemStack::new(key, 1)) else { return };
+    let rest = held.shrink(1);
+    if rest.is_none() {
+        let _ = living.set_hand_item(host, pour.hand, Some(full));
+    } else {
+        let _ = living.set_hand_item(host, pour.hand, rest);
+        let _ = player.give_stack(host, full);
+    }
+}
 
 pub struct DewCondenserMachine {
     pub containers: ItemSet,
@@ -46,15 +108,19 @@ impl Machine for DewCondenserMachine {
         Some(slot == 0 && self.containers.contains(item))
     }
 
-    fn hud(&self, data: &[i32]) -> Vec<String> {
+    fn hud(&self, data: &[i32]) -> Vec<HudLine> {
         let value = |index: usize| data.get(index).copied().unwrap_or(0);
         let status = match value(2) {
-            0 => "Sem ceu aberto",
-            1 => "Aguardando noite",
-            2 => "Condensando",
-            _ => "Tanque cheio",
+            0 => "no_sky",
+            1 => "wait_night",
+            2 => "condensing",
+            _ => "tank_full",
         };
-        vec![format!("Agua {}/{}", value(0), dew_condenser::MAX_WATER), format!("Ciclo {}%", value(1) / 2), status.to_owned()]
+        vec![
+            hud_line("water_of", vec![value(0).to_string(), dew_condenser::MAX_WATER.to_string()]),
+            hud_line("cycle", vec![(value(1) / 2).to_string()]),
+            hud_line(status, Vec::new()),
+        ]
     }
 
     fn tick(&self, host: &mut dyn ServerHost, pos: [i32; 3], fields: &mut Fields) {
@@ -68,6 +134,9 @@ impl Machine for DewCondenserMachine {
         let mut condenser = DewCondenser::new(stored, read_int(&fields.nbt, "progress"));
         let sky = level.can_see_sky(host, pos).unwrap_or(false);
         let darken = level.get_sky_darken(host).unwrap_or(0);
+        for pour in take_pours(pos) {
+            serve(host, level, &pour, &mut condenser);
+        }
         if condenser.tick(sky, darken) {
             sound(host, level, "minecraft:block.pointed_dripstone.drip_water", pos, 0.5, 1.2);
         }
@@ -216,14 +285,14 @@ impl Machine for IrrigationPump {
         }
     }
 
-    fn hud(&self, data: &[i32]) -> Vec<String> {
+    fn hud(&self, data: &[i32]) -> Vec<HudLine> {
         let value = |index: usize| data.get(index).copied().unwrap_or(0);
         vec![
-            format!("FE {}", value(0)),
-            format!("Agua {}", value(1)),
-            format!("Nutr {}", value(2)),
-            format!("Aspersores {}", value(3)),
-            format!("Raio {}", value(4)),
+            hud_line("energy", vec![(value(0)).to_string()]),
+            hud_line("water", vec![(value(1)).to_string()]),
+            hud_line("nutrients", vec![(value(2)).to_string()]),
+            hud_line("sprinklers", vec![(value(3)).to_string()]),
+            hud_line("radius", vec![(value(4)).to_string()]),
         ]
     }
 

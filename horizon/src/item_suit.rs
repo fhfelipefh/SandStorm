@@ -189,7 +189,37 @@ fn install(
     InteractionResult::Success
 }
 
+struct SuitLens;
+
+#[mod_api::horizon_part]
+impl ItemPart for SuitLens {
+    fn use_item(&self, host: HostSide, event: &mut UseItemEvent<'_>) -> Option<InteractionResult> {
+        let HostSide::Server(host) = host else { return None };
+        let player = host.player(event.player)?;
+        let (_, living) = fx::player_living(host, event.player_entity_id)?;
+        if !fx::wears(host, living, mod_api::EquipmentSlot::Chest) {
+            return None;
+        }
+        let tag = format!("{UPGRADE_TAG}advanced_lens");
+        if tags_of(host, player.entity()).contains(&tag) {
+            fx::chat(host, player, "message.sandstorm.advanced_lens_already_installed", Vec::new());
+            return Some(InteractionResult::Fail);
+        }
+        player.entity().add_tag(host, &tag);
+        if player.is_creative(host) != Some(true) {
+            fx::consume_held(host, living, event.hand);
+        }
+        if let (Some(level), Some(at)) = (player.level(host), player.entity().position(host)) {
+            fx::sound(host, level, at, "minecraft:block.beacon.activate", 1.0, 1.5);
+        }
+        fx::chat(host, player, "message.sandstorm.advanced_lens_installed_suit", Vec::new());
+        Some(InteractionResult::Success)
+    }
+}
+
 pub fn register(r: &mut dyn Registrar) {
+    let lens = r.item_key("sandstorm:advanced_refraction_lens");
+    r.item_part(lens, SuitLens);
     for id in UPGRADES {
         let key = r.item_key(&format!("sandstorm:suit_upgrade_{id}"));
         r.item_part(key, SuitPart(SuitItem::Upgrade(id)));

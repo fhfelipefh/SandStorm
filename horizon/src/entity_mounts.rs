@@ -185,7 +185,7 @@ fn megazord(host: &mut dyn ServerHost, actor: &Actor, memory: &mut Memory) {
             energy -= 2;
             tremor(actor, if overdrive { 8.5 } else { 6.0 }, memory);
             if grounded && memory.int("tick") % 14 == 0 {
-                sound(host, actor.level, "sandstorm:megazord_step", actor.pos, 1.0, 0.85);
+                sound(host, actor.level, "sandstorm:entity.megazord.step", actor.pos, 1.0, 0.85);
             }
         }
         if jumping {
@@ -214,7 +214,7 @@ fn shockwave(host: &mut dyn ServerHost, actor: &Actor, overdrive: bool) {
         target.entity.set_velocity(host, [push.x, 0.6, push.z]);
     }
     particles(host, actor.level, "minecraft:sonic_boom", Vec3::new(actor.pos.x, actor.pos.y + 2.0, actor.pos.z), Vec3::new(3.0, 1.0, 3.0), 0.0, 12);
-    sound(host, actor.level, "sandstorm:megazord_shockwave", actor.pos, 1.5, if overdrive { 1.25 } else { 1.0 });
+    sound(host, actor.level, "sandstorm:entity.megazord.shockwave", actor.pos, 1.5, if overdrive { 1.25 } else { 1.0 });
 }
 
 fn excavate(host: &mut dyn ServerHost, actor: &Actor, yaw: f32, energy: &mut i64) {
@@ -232,7 +232,7 @@ fn excavate(host: &mut dyn ServerHost, actor: &Actor, yaw: f32, energy: &mut i64
         }
         if actor.level.destroy_block(host, target, true, None, false).is_ok() {
             *energy -= 10;
-            sound(host, actor.level, "sandstorm:excavator_engine", actor.pos, 0.6, 1.3);
+            sound(host, actor.level, "sandstorm:entity.excavator.engine", actor.pos, 0.6, 1.3);
         }
     }
 }
