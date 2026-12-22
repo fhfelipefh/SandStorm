@@ -1,66 +1,62 @@
 # SandStorm no Horizon: estado em 2026-12-22
 
-Branch `feat/horizon-compat`, na worktree `SandStorm-horizon`. Publicado no remoto, sem PR. O mod Java continua sendo a referência.
+Branch `feat/horizon-compat`, na worktree `SandStorm-horizon`. Publicado no remoto, sem PR. O mod Java continua sendo a referência e não foi alterado (`src/main`, `src/client` e o build são iguais aos de `main`).
 
 ## Verificado no jogo
 
 - `native-build` compila o mod contra o motor do Horizon e o jogo carrega.
-- Num mundo do tipo **Sandstorm**, a nave é igual à do Java (4454 posições salvas, zero diferenças) e não há mobs dentro dela.
+- Num mundo do tipo **Sandstorm**, a nave é igual à do Java (4454 posições, zero diferenças), o jogador nasce dentro da cabine e não há mobs na nave.
 - O HUD de bateria e temperatura aparece.
+- Autoteste no jogo: 210 passam, 0 falham na última rodada. A anterior, no mesmo build, teve 1 falha intermitente.
 
-Nada além disso foi testado no jogo. Em especial, o nascimento na cabine num mundo novo, depois das últimas correções, ainda não foi conferido.
+### Falha intermitente
+
+`spike_gate_closes_on_signal_and_crushes_12`: às vezes o portão não esmaga (vida 40 em vez de 28). Causa não encontrada.
+
+### Como rodar o autoteste
+
+Abrir o mundo `sandstorm_fresh` com a variável `SANDSTORM_SELFTEST=1` e ler as linhas `SELFTEST` em `logs/latest.log`.
+
+## Não verificado no jogo
+
+1. Todas as telas: máquinas, datapad, terminal quântico, cápsula, estação terrestre, radar, torreta, telescópio, criogenia, ciborgues, lançador, escudo e terraformador.
+2. Modelos, texturas, escala e orientação das entidades.
+3. Cliques de itens e armas, manivela, quests e clonagem.
+4. Persistência depois de recarregar o mundo.
+5. Porta de biosfera, cura da cápsula, balde no módulo de overdrive e troca de modo da cerca.
+
+## Diferenças e limites conhecidos
+
+- O terminal quântico usa o console do porte, não o menu do Java.
+- A impressora do porte faz receitas que o bloco do Java não faz (por exemplo `geological_scanner`).
+- O overdrive acelera fornalhas avançando o tempo de cozimento.
+- A cápsula alimenta com saturação de 1 tick; a doca não muda a viseira do ciborgue.
+- Algumas partículas de railgun e incubadora são substitutas.
+- Lanterna sem feixe real: dá visão noturna.
+- Terreno aproximado: o Horizon não carrega o `noise_settings`.
+- A areia não cai após edições em lote, porque não há atualização de vizinhos.
+- Barreira Mugen contra empurrão e baú bônus sem a opção vanilla não são possíveis pela API.
+
+## Comportamentos do Java replicados de propósito
+
+- Armadilhas finas (2 px) não disparam ao pisar. No Java só disparam por redstone ou detonador.
+- Turbina eólica, gerador térmico básico e manivela têm recepção máxima 0 e nunca armazenam energia.
+- As 29 receitas vanilla sobrescritas usam o mesmo ingrediente único `ancient_data_core` (a confirmar).
 
 ## Verificação
 
 1. `python tools/horizon_sync.py`
 2. Em `horizon/`: `cargo test`, `cargo horizon-mod check`, `cargo horizon-mod build`
 3. `./gradlew test --rerun` e `./gradlew build` (sem `--rerun` o cache esconde falhas dos guards)
-4. Instalar o `.hmod` na instância `sandstorm-dev`, rodar `native-build` e abrir o jogo
+4. Instalar o `.hmod` na instância `sandstorm-dev`, rodar `native-build` e rodar o autoteste
 
-O passo 4 pega erros que os testes não pegam: arquivos fora dos `.rs` e partes anexadas em duplicidade.
-
-Última rodada: cargo 1420 passam, 0 falham, 118 ignorados; Java 1833 testes e build verdes.
+Última rodada: cargo 1501 passam, 0 falham, 118 ignorados; Gradle `test` e `build` verdes, inclusive em clone limpo.
 
 Os testes Rust cobrem regras puras, e muitos espelhos `_rules` só leem o código Java. Não são prova de paridade.
 
-## Ligado ao jogo
-
-- Blocos, itens, entidades e receitas declarados.
-- Energia e máquinas de processamento, água, vida e armazenamento.
-- Clima, sísmica, traje, restrições, fauna e a maior parte dos comandos `/sandstorm`.
-- Nave, ruínas e dungeons mobiliadas, castelo por comando.
-- Mobs hostis, verme, montarias, projéteis.
-- Armas, consumíveis, ferramentas, armadilhas, pistões, tubos, porta de cofre.
-- Quests, clonagem, satélites, armazenamento quântico, megaestruturas, matriz morfável.
-
-## Testar no jogo
-
-1. Mundo novo: o jogador nasce dentro da cabine.
-2. Modelos e texturas das entidades, inclusive escala e orientação.
-3. Telas das máquinas, datapad, terminal quântico, cápsula e estação terrestre.
-4. Máquinas produzem e a energia passa entre blocos.
-5. Receitas sobrescritas, baús das estruturas, persistência após recarregar.
-6. Armas, armadilhas, pistões, quests, clonagem e comandos.
-
-## Lacunas conhecidas
-
-- Sem telas próprias para radar, torreta, telescópio, tanque criogênico, ciborgues, lançador de massa, escudo cinético e terraformador.
-- HUD sem Mugen, injetor e interferência magnética; sem partículas de tempestade; rótulos das telas fixos em inglês.
-- Lanterna sem feixe real: dá visão noturna.
-- Graviton sphere e assento da medbay sem renderização; laser do drone construtor, item do drone de carga e viseira dos ciborgues sem visual.
-- Ciborgues sem ordem global do holo spire, emergência, refrigerante e integridade; golem sem tecla de recall.
-- Comandos `debug setup|structure <instalação>`, `debug swarm` e a construção `armored_vault`.
-- Escudo de plasma, rappel com harness e caixa bônus sem mundo com baú vanilla.
-- Terreno aproximado: o Horizon não carrega o `noise_settings`.
-- A areia não cai após edições em lote, porque não há atualização de vizinhos.
-
-## A confirmar no Java
-
-Turbina eólica, gerador térmico básico e manivela têm recepção máxima 0 e nunca armazenam energia. O porte repete o comportamento.
-
 ## Entrega
 
-Testar no jogo, corrigir, um único push com CI verde e, só com aprovação, o PR.
+Verificar no jogo o que falta, corrigir, push e, só com 100% garantido, o PR.
 
 ## Regras
 
