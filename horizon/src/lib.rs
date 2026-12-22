@@ -191,6 +191,7 @@ mod ui_console;
 mod ui_layout;
 mod ui_machines;
 mod ui_sync;
+mod ui_terminal;
 mod sys_megastructure;
 mod sys_morphing;
 mod sys_quest;
@@ -245,6 +246,7 @@ impl Hooks for SandStorm {
         event_fused_suit::tick(host);
         event_suit::tick(host);
         ui_sync::server_tick(host);
+        ui_terminal::server_tick(host);
         event_fauna::tick(host);
         event_emp::tick(host);
         sys_quest::server_tick(host);
@@ -371,6 +373,7 @@ impl Hooks for SandStorm {
         ui_machines::register(r);
         ui_console::register(r);
         ui_sync::register(r);
+        ui_terminal::register(r);
         ui2_cryo::register(r);
         ui2_driver::register(r);
         ui2_telescope::register(r);
@@ -389,6 +392,7 @@ impl Hooks for SandStorm {
         block_interact::reset();
         event_fused_suit::reset();
         event_restrictions::reset();
+        ui_terminal::reset();
         event_fauna::reset();
         event_emp::reset();
         gap_zones::reset();
@@ -417,6 +421,7 @@ impl Hooks for SandStorm {
 
     fn menu_closed(&self, _: &mut dyn ServerHost, event: &mut mod_api::MenuClosedEvent) {
         more_capsule::closed(event);
+        ui_terminal::closed(event.uuid, event.window);
     }
 
     fn right_click_block(&self, host: mod_api::HostSide, event: &mut mod_api::RightClickBlockEvent<'_>) -> mod_api::Flow {
@@ -541,6 +546,51 @@ impl Hooks for SandStorm {
         entity_projectiles::on_impact(host, event);
         more_hooks::projectile_impact(host, event);
         mod_api::Flow::Continue
+    }
+
+    fn screen_render_post(&self, host: &dyn mod_api::ClientHost, event: &mut mod_api::ScreenRenderPostEvent<'_>) {
+        ui_terminal::render_tooltip(host, event);
+    }
+
+    fn screen_mouse_button_pressed_pre(
+        &self,
+        _: &dyn mod_api::ClientHost,
+        event: &mut mod_api::ScreenMouseButtonPressedPreEvent<'_>,
+    ) -> mod_api::Flow {
+        ui_terminal::mouse_pressed(event);
+        mod_api::Flow::Continue
+    }
+
+    fn container_mouse_input_pre(
+        &self,
+        host: &mut dyn mod_api::ClientHost,
+        event: &mut mod_api::ContainerMouseInputPreEvent,
+    ) -> mod_api::Flow {
+        if ui_terminal::mouse_input(host, event) { mod_api::Flow::Cancel } else { mod_api::Flow::Continue }
+    }
+
+    fn screen_mouse_scrolled_pre(
+        &self,
+        host: &dyn mod_api::ClientHost,
+        event: &mut mod_api::ScreenMouseScrolledPreEvent<'_>,
+    ) -> mod_api::Flow {
+        if ui_terminal::mouse_scrolled(host, event) { mod_api::Flow::Cancel } else { mod_api::Flow::Continue }
+    }
+
+    fn screen_char_typed_pre(
+        &self,
+        host: &dyn mod_api::ClientHost,
+        event: &mut mod_api::ScreenCharTypedPreEvent<'_>,
+    ) -> mod_api::Flow {
+        if ui_terminal::char_typed(host, event) { mod_api::Flow::Cancel } else { mod_api::Flow::Continue }
+    }
+
+    fn screen_key_pressed_pre(
+        &self,
+        host: &dyn mod_api::ClientHost,
+        event: &mut mod_api::ScreenKeyPressedPreEvent<'_>,
+    ) -> mod_api::Flow {
+        if ui_terminal::key_pressed(host, event) { mod_api::Flow::Cancel } else { mod_api::Flow::Continue }
     }
 
     fn register_entity_renderers(&self, _: &RegistrationContext, event: &mut mod_api::RegisterEntityRenderersEvent<'_>) {

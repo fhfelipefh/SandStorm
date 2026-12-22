@@ -1,3 +1,45 @@
 {
-  "template": "minecraft:stick"
+  "template": "minecraft:iron_chestplate",
+  "rarity": "uncommon",
+  "components": {
+    "minecraft:max_damage": 400,
+    "minecraft:unbreakable": {},
+    "minecraft:enchantable": {
+      "value": 15
+    },
+    "minecraft:attribute_modifiers": [
+      {
+        "type": "minecraft:armor",
+        "id": "minecraft:armor.chestplate",
+        "amount": 6,
+        "operation": "add_value",
+        "slot": "chest"
+      },
+      {
+        "type": "minecraft:armor_toughness",
+        "id": "minecraft:armor.chestplate",
+        "amount": 1.0,
+        "operation": "add_value",
+        "slot": "chest"
+      },
+      {
+        "type": "minecraft:knockback_resistance",
+        "id": "minecraft:armor.chestplate",
+        "amount": 0.05,
+        "operation": "add_value",
+        "slot": "chest"
+      }
+    ],
+    "minecraft:equippable": {
+      "slot": "chest",
+      "equip_sound": "minecraft:item.armor.equip_iron",
+      "asset_id": "sandstorm:space_suit"
+    },
+    "minecraft:tooltip_display": {
+      "hidden_components": [
+        "minecraft:enchantments",
+        "minecraft:unbreakable"
+      ]
+    }
+  }
 }

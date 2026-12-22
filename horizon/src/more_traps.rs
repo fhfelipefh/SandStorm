@@ -74,6 +74,19 @@ impl Trap {
         }
     }
 
+    pub fn triggers_on_contact(self) -> bool {
+        matches!(self, Self::Ejector | Self::Vent | Self::CryoMine | Self::Singularity | Self::Mirage)
+    }
+
+    pub fn contact_allowed(self, active: bool, companion: bool, decoy: bool) -> bool {
+        match self {
+            Self::Vent => !active,
+            Self::Singularity => !companion,
+            Self::Mirage => !companion && !decoy,
+            _ => true,
+        }
+    }
+
     pub fn loop_interval(self) -> Option<i32> {
         match self {
             Self::Snare | Self::SpikeWall => Some(10),
@@ -95,6 +108,7 @@ impl Trap {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Cause {
     Step,
+    Contact,
     Inside,
     Use,
     Signal,
@@ -110,6 +124,7 @@ struct Pending {
 }
 
 const SNARE_HOLD: i64 = 100;
+const DECOY: &str = "sandstorm:mirage_decoy";
 
 static PENDING: Mutex<Vec<Pending>> = Mutex::new(Vec::new());
 static SNARED: Mutex<Vec<(String, [i32; 3], i64)>> = Mutex::new(Vec::new());
@@ -181,6 +196,16 @@ pub fn fire(
     cause: Cause,
     entity: Option<EntityRef>,
 ) -> bool {
+    let cause = if cause == Cause::Contact {
+        let companion = living(host, entity).is_some_and(|(_, living)| fx::is_companion(host, living));
+        let decoy = entity.is_some_and(|entity| fx::kind_id(host, entity) == DECOY);
+        if !trap.contact_allowed(flag(host, level, pos, "active"), companion, decoy) {
+            return false;
+        }
+        Cause::Step
+    } else {
+        cause
+    };
     match trap {
         Trap::Jaw => jaw(host, level, pos, cause, entity),
         Trap::CryoMine => cryo_mine(host, level, pos, cause, entity),
@@ -438,7 +463,7 @@ fn mirage(host: &mut dyn ServerHost, level: LevelRef, pos: [i32; 3], cause: Caus
     common::sound(host, level, pos, "block.beacon.activate", 1.0, 1.8);
     common::particles(host, level, "portal", above(pos, 0.5), [0.3, 0.4, 0.3], 0.1, 25);
     common::particles(host, level, "electric_spark", above(pos, 0.6), [0.2, 0.3, 0.2], 0.05, 15);
-    let Some(decoy) = level.spawn_mob(host, "sandstorm:mirage_decoy", above(pos, 0.2), SpawnReason::Triggered) else {
+    let Some(decoy) = level.spawn_mob(host, DECOY, above(pos, 0.2), SpawnReason::Triggered) else {
         return true;
     };
     let target = host.living(decoy);
@@ -686,11 +711,16 @@ impl BlockPart for TrapPart {
     }
 
     fn entity_inside(&self, _: &mut dyn LevelRandomHost, event: &mut EntityInsideEvent<'_>) {
-        if matches!(self.trap, Trap::Jaw | Trap::Shock | Trap::SpikeWall)
-            && let Ok(entity) = u32::try_from(event.entity)
-        {
+        let cause = if matches!(self.trap, Trap::Jaw | Trap::Shock | Trap::SpikeWall) {
+            Cause::Inside
+        } else if self.trap.triggers_on_contact() {
+            Cause::Contact
+        } else {
+            return;
+        };
+        if let Ok(entity) = u32::try_from(event.entity) {
             let pos = [event.pos.x, event.pos.y, event.pos.z];
-            queue(event.dimension, pos, Cause::Inside, Some(entity));
+            queue(event.dimension, pos, cause, Some(entity));
         }
     }
 
@@ -802,6 +832,19 @@ mod more_traps_rules {
             .map(|trap| trap.reset().map(|reset| reset.3));
         assert_eq!(delays, [60, 60, 100, 40, 30, 140, 50].map(Some));
         assert_eq!(Trap::Jaw.reset(), None);
+    }
+
+    #[test]
+    fn contact_triggers_follow_the_java_entity_inside_overrides() {
+        let contact: Vec<Trap> = Trap::ALL.into_iter().filter(|trap| trap.triggers_on_contact()).collect();
+        assert_eq!(contact, vec![Trap::CryoMine, Trap::Ejector, Trap::Vent, Trap::Singularity, Trap::Mirage]);
+        assert!(!Trap::Vent.contact_allowed(true, false, false));
+        assert!(Trap::Vent.contact_allowed(false, false, false));
+        assert!(!Trap::Singularity.contact_allowed(false, true, false));
+        assert!(!Trap::Mirage.contact_allowed(false, true, false));
+        assert!(!Trap::Mirage.contact_allowed(false, false, true));
+        assert!(Trap::Mirage.contact_allowed(false, false, false));
+        assert!(Trap::Singularity.contact_allowed(false, false, true));
     }
 
     #[test]

@@ -1,11 +1,10 @@
 use crate::sys_util as util;
 use mod_api::{
     AttachmentCodec, AttachmentType, BlockEntityPart, BlockEntityTickEvent, BlockEntityTicksEvent, BlockPart, CanPlaceItemEvent, Compound, Holder, Host, HostTransaction, InteractionResult, ItemKey, ItemResource, ItemStack,
-    LevelRef, LightLayer, ModContainer, Registrar, ServerHost, SoundSource, Tag, Text, UseItemOnEvent,
+    LevelRef, LightLayer, ModContainer, Registrar, ServerHost, Tag, Text,
     UseWithoutItemEvent,
 };
-use std::collections::{BTreeMap, HashSet, VecDeque};
-use std::sync::Mutex;
+use std::collections::{HashSet, VecDeque};
 
 pub const CONTROLLER: &str = "sandstorm:quantum_network_controller";
 pub const DRIVE: &str = "sandstorm:quantum_disk_drive";
@@ -260,8 +259,14 @@ fn insert(host: &mut dyn ServerHost, level: LevelRef, cluster: &Cluster, offered
     offered.count() - remaining as u32
 }
 
-fn extract(host: &mut dyn ServerHost, level: LevelRef, cluster: &Cluster, wanted: &ItemStack) -> Option<ItemStack> {
-    let limit = i64::from(host.max_stack_size(wanted.item()).unwrap_or(64));
+fn extract(
+    host: &mut dyn ServerHost,
+    level: LevelRef,
+    cluster: &Cluster,
+    wanted: &ItemStack,
+    max: u32,
+) -> Option<ItemStack> {
+    let limit = i64::from(max);
     let mut needed = limit;
     for mut cartridge in cartridges(host, level, cluster) {
         if needed == 0 {
@@ -281,101 +286,60 @@ fn extract(host: &mut dyn ServerHost, level: LevelRef, cluster: &Cluster, wanted
     Some(result)
 }
 
-static SELECTED: Mutex<BTreeMap<u128, usize>> = Mutex::new(BTreeMap::new());
-
-fn item_name(host: &dyn ServerHost, stack: &ItemStack) -> Text {
-    stack.display_name(host).unwrap_or_else(|| Text::literal(util::item_id(host, stack)))
+pub struct Snapshot {
+    pub entries: Vec<(ItemStack, i64)>,
+    pub stored: i64,
+    pub capacity: i64,
 }
 
-fn network_at(host: &mut dyn ServerHost, player: u128, pos: [i32; 3]) -> Option<(LevelRef, Cluster)> {
-    let dimension = host.dimension();
-    let level = host.level(dimension)?;
-    let cluster = scan(host, level, pos);
+fn terminal_network(host: &dyn ServerHost, level: LevelRef, pos: [i32; 3]) -> Option<Cluster> {
+    (util::block_id(host, level, pos).as_deref() == Some(TERMINAL)).then(|| scan(host, level, pos))
+}
+
+pub fn snapshot(host: &mut dyn ServerHost, level: LevelRef, pos: [i32; 3]) -> Option<Snapshot> {
+    let cluster = terminal_network(host, level, pos)?;
+    let found = cartridges(host, level, &cluster);
+    let capacity = found.iter().map(|cartridge| cartridge.capacity).sum();
+    let stored_count =
+        found.iter().flat_map(|cartridge| stored(host, &cartridge.stack)).map(|entry| entry.1).sum();
+    let entries = if online(host, &cluster) { aggregate(host, level, &cluster) } else { Vec::new() };
+    Some(Snapshot { entries, stored: stored_count, capacity })
+}
+
+pub fn store(host: &mut dyn ServerHost, level: LevelRef, pos: [i32; 3], offered: &ItemStack) -> u32 {
+    let Some(cluster) = terminal_network(host, level, pos) else { return 0 };
     if !online(host, &cluster) {
-        util::action_bar(host, player, util::key("gui.sandstorm.datapad.status_offline"));
+        return 0;
+    }
+    let accepted = insert(host, level, &cluster, offered);
+    if accepted > 0 {
+        drain(host, &cluster);
+    }
+    accepted
+}
+
+pub fn take(
+    host: &mut dyn ServerHost,
+    level: LevelRef,
+    pos: [i32; 3],
+    wanted: &ItemStack,
+    max: u32,
+) -> Option<ItemStack> {
+    let cluster = terminal_network(host, level, pos)?;
+    if !online(host, &cluster) {
         return None;
     }
-    Some((level, cluster))
-}
-
-pub fn ui_entries(host: &mut dyn ServerHost, player: u128, pos: [i32; 3]) -> Option<Vec<(String, i64)>> {
-    let (level, cluster) = network_at(host, player, pos)?;
-    let entries = aggregate(host, level, &cluster);
-    Some(entries.iter().map(|(stack, count)| (util::item_id(host, stack), *count)).collect())
-}
-
-pub fn ui_withdraw(host: &mut dyn ServerHost, player: u128, pos: [i32; 3], index: usize) {
-    let Some((level, cluster)) = network_at(host, player, pos) else { return };
-    let entries = aggregate(host, level, &cluster);
-    let Some((wanted, _)) = entries.get(index) else { return };
-    if let Ok(mut selected) = SELECTED.lock() {
-        selected.insert(player, index);
-    }
-    if let Some(stack) = extract(host, level, &cluster, wanted) {
-        drain(host, &cluster);
-        util::give(host, player, stack);
-        util::sound(host, util::center(pos), "minecraft:entity.item.pickup", SoundSource::Blocks, 0.8, 1.2);
-    }
+    let taken = extract(host, level, &cluster, wanted, max)?;
+    drain(host, &cluster);
+    Some(taken)
 }
 
 pub struct TerminalPart;
 
 #[mod_api::horizon_part]
 impl BlockPart for TerminalPart {
-    fn use_item_on(&self, host: &mut dyn ServerHost, event: &mut UseItemOnEvent<'_>) -> Option<InteractionResult> {
-        let offered = event.click.stack?;
-        let player = event.click.player;
-        let Some((level, cluster)) = network_at(host, player, event.click.pos) else {
-            return Some(InteractionResult::Fail);
-        };
-        let selected = host.player(player).and_then(|player| player.selected_slot(host))?;
-        let slot = if event.click.hand == mod_api::Hand::Main { selected as u32 } else { 40 };
-        if !util::set_slot(host, player, slot, None) {
-            return Some(InteractionResult::Fail);
-        }
-        let accepted = insert(host, level, &cluster, offered);
-        util::set_slot(host, player, slot, offered.clone().shrink(accepted));
-        if accepted > 0 {
-            drain(host, &cluster);
-        }
-        util::action_bar(host, player, Text::literal(format!("Stored {accepted} of {}", offered.count())));
-        Some(InteractionResult::Success)
-    }
-
     fn use_without_item(&self, host: &mut dyn ServerHost, event: &mut UseWithoutItemEvent<'_>) -> Option<InteractionResult> {
-        let player = event.click.player;
-        let Some((level, cluster)) = network_at(host, player, event.click.pos) else {
-            return Some(InteractionResult::Fail);
-        };
-        let entries = aggregate(host, level, &cluster);
-        if entries.is_empty() {
-            util::action_bar(host, player, Text::literal("Network is empty."));
-            return Some(InteractionResult::Success);
-        }
-        let previous = SELECTED.lock().ok().and_then(|selected| selected.get(&player).copied());
-        if util::sneaking(host, player) {
-            let index = previous.unwrap_or(0).min(entries.len() - 1);
-            if let Some(stack) = extract(host, level, &cluster, &entries[index].0) {
-                drain(host, &cluster);
-                util::give(host, player, stack);
-                let at = util::center(event.click.pos);
-                util::sound(host, at, "minecraft:entity.item.pickup", SoundSource::Blocks, 0.8, 1.2);
-            }
-        } else {
-            let console = crate::ui_console::Console::Terminal { page: 0 };
-            if crate::ui_console::open(host, player, console, Some(event.click.pos)) {
-                return Some(InteractionResult::Success);
-            }
-            let index = previous.map_or(0, |index| (index + 1) % entries.len());
-            if let Ok(mut selected) = SELECTED.lock() {
-                selected.insert(player, index);
-            }
-            let (item, count) = &entries[index];
-            let line = Text::literal(format!("[{}/{}] {count} x ", index + 1, entries.len()))
-                .append(item_name(host, item))
-                .append(Text::literal(" (sneak to withdraw)"));
-            util::action_bar(host, player, line);
-        }
+        crate::ui_terminal::open(host, event.click.player, event.click.pos);
         Some(InteractionResult::Success)
     }
 }

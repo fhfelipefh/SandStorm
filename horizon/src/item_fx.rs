@@ -159,8 +159,11 @@ pub fn is_hostile(host: &dyn ServerHost, entity: EntityRef) -> bool {
     id.contains("sandworm") || host.entity_type_is_enemy(&id)
 }
 
+pub const OVERRIDDEN_TAG: &str = "sandstorm.overridden";
+
 pub fn is_companion(host: &dyn ServerHost, living: LivingRef) -> bool {
     living.is_tamed(host) == Some(true)
+        || living.entity().tags(host).is_some_and(|tags| tags.iter().any(|tag| tag == OVERRIDDEN_TAG))
 }
 
 pub fn living_around(

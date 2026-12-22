@@ -1,3 +1,45 @@
 {
-  "template": "minecraft:stick"
+  "template": "minecraft:iron_boots",
+  "rarity": "uncommon",
+  "components": {
+    "minecraft:max_damage": 325,
+    "minecraft:unbreakable": {},
+    "minecraft:enchantable": {
+      "value": 15
+    },
+    "minecraft:attribute_modifiers": [
+      {
+        "type": "minecraft:armor",
+        "id": "minecraft:armor.boots",
+        "amount": 2,
+        "operation": "add_value",
+        "slot": "feet"
+      },
+      {
+        "type": "minecraft:armor_toughness",
+        "id": "minecraft:armor.boots",
+        "amount": 1.0,
+        "operation": "add_value",
+        "slot": "feet"
+      },
+      {
+        "type": "minecraft:knockback_resistance",
+        "id": "minecraft:armor.boots",
+        "amount": 0.05,
+        "operation": "add_value",
+        "slot": "feet"
+      }
+    ],
+    "minecraft:equippable": {
+      "slot": "feet",
+      "equip_sound": "minecraft:item.armor.equip_iron",
+      "asset_id": "sandstorm:space_suit"
+    },
+    "minecraft:tooltip_display": {
+      "hidden_components": [
+        "minecraft:enchantments",
+        "minecraft:unbreakable"
+      ]
+    }
+  }
 }

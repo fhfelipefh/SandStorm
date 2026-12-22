@@ -1,3 +1,5 @@
 {
-  "template": "minecraft:stick"
+  "template": "minecraft:stick",
+  "rarity": "uncommon",
+  "max_stack_size": 64
 }

@@ -424,44 +424,133 @@ def build_block(name, info):
     return decl
 
 
-CONSTRUCTOR_ITEM_TRAITS = {
-    "pneumatic_sand_blaster": (384, "uncommon"),
-    "geological_surveyor_drone": (100, "rare"),
-    "cryo_cell_cooler": (600, "rare"),
-    "sampling_syringe": (64, None),
-    "vibro_crysknife": (None, "epic"),
-    "anomaly_radar": (None, "rare"),
-    "atmospheric_analyzer": (None, "rare"),
+TOOL_TEMPLATES = {
+    "silicon_pickaxe": "minecraft:iron_pickaxe",
+    "silicon_shovel": "minecraft:iron_shovel",
+    "silicon_sword": "minecraft:iron_sword",
+    "deepslate_pickaxe": "minecraft:diamond_pickaxe",
+    "deepslate_paxel": "minecraft:diamond_shovel",
+    "deepslate_multitool": "minecraft:diamond_axe",
 }
 
-SINGLE_STACK_ITEMS = {"vibro_crysknife", "energized_vibro_blade", "anomaly_radar", "atmospheric_analyzer", "sand_depth_probe", "portable_energy_pack"}
+DEEPSLATE_DURABILITY = 1650
+DEEPSLATE_SPEED = 9.0
+DEEPSLATE_DAMAGE_BONUS = 3.0
+
+DEEPSLATE_TOOLS = {
+    "deepslate_pickaxe": (1.0, -2.8, ("pickaxe",)),
+    "deepslate_paxel": (1.5, -3.0, ("pickaxe", "shovel")),
+    "deepslate_multitool": (4.0, -3.0, ("pickaxe", "shovel", "axe")),
+}
+
+SUIT_PIECES = {
+    "space_suit_helmet": ("head", "helmet", 2, 11),
+    "space_suit_chestplate": ("chest", "chestplate", 6, 16),
+    "space_suit_leggings": ("legs", "leggings", 5, 15),
+    "space_suit_boots": ("feet", "boots", 2, 13),
+}
 
 
-def refine_item(name, decl):
-    durability, rarity = CONSTRUCTOR_ITEM_TRAITS.get(name, (None, None))
-    if rarity:
-        decl["rarity"] = rarity
-    if durability:
-        decl["max_stack_size"] = 1
-        decl["components"] = {"minecraft:max_damage": durability}
-    if name in SINGLE_STACK_ITEMS:
-        decl["max_stack_size"] = 1
-    return decl
+def constructor_arguments(cls):
+    files = {path.stem: path for path in (JAVA / "item").glob("*.java")}
+    if cls not in files:
+        return "", ""
+    source = files[cls].read_text(encoding="utf-8")
+    match = re.search(r"public\s+" + cls + r"\([^)]*\)\s*\{\s*super\(", source)
+    if not match:
+        return "", source
+    start = match.end() - 1
+    return source[start:matching_paren(source, start) + 1], source
+
+
+def integer_constant(value, source):
+    if value.isdigit():
+        return int(value)
+    found = re.search(r"static\s+final\s+int\s+" + value.split(".")[-1] + r"\s*=\s*(\d+)\s*;", source)
+    return int(found.group(1)) if found else None
+
+
+def item_rarity(name, body, source):
+    found = re.search(r"Rarity\.([A-Z]+)", body)
+    if found:
+        return found.group(1).lower()
+    named = re.search(r"\.rarity\(\s*([A-Z_]+)\s*\)", body)
+    if named:
+        found = re.search(named.group(1) + r"\s*=\s*Rarity\.([A-Z]+)", source)
+        return found.group(1).lower() if found else None
+    found = re.search(r'\(\s*"' + name + r'"\s*,\s*Rarity\.([A-Z]+)', source)
+    return found.group(1).lower() if found else None
+
+
+def attribute(kind, identifier, amount, slot):
+    return {"type": f"minecraft:{kind}", "id": identifier, "amount": amount, "operation": "add_value", "slot": slot}
+
+
+def deepslate_components(name):
+    damage, speed, mineable = DEEPSLATE_TOOLS[name]
+    rules = [{"blocks": "#minecraft:incorrect_for_diamond_tool", "correct_for_drops": False}]
+    rules += [{"blocks": f"#minecraft:mineable/{kind}", "speed": DEEPSLATE_SPEED, "correct_for_drops": True} for kind in mineable]
+    return {
+        "minecraft:max_damage": DEEPSLATE_DURABILITY,
+        "minecraft:tool": {"rules": rules, "default_mining_speed": 1.0, "damage_per_block": 1},
+        "minecraft:attribute_modifiers": [
+            attribute("attack_damage", "minecraft:base_attack_damage", damage + DEEPSLATE_DAMAGE_BONUS, "mainhand"),
+            attribute("attack_speed", "minecraft:base_attack_speed", speed, "mainhand"),
+        ],
+        "minecraft:repairable": {"items": f"#{NS}:deepslate_tool_materials"},
+        "minecraft:weapon": {"item_damage_per_attack": 2},
+    }
+
+
+def suit_piece(name, rarity):
+    slot, kind, armor, multiplier = SUIT_PIECES[name]
+    identifier = f"minecraft:armor.{kind}"
+    return {
+        "template": f"minecraft:iron_{kind}",
+        "rarity": rarity,
+        "components": {
+            "minecraft:max_damage": multiplier * 25,
+            "minecraft:unbreakable": {},
+            "minecraft:enchantable": {"value": 15},
+            "minecraft:attribute_modifiers": [
+                attribute("armor", identifier, armor, slot),
+                attribute("armor_toughness", identifier, 1.0, slot),
+                attribute("knockback_resistance", identifier, 0.05, slot),
+            ],
+            "minecraft:equippable": {
+                "slot": slot,
+                "equip_sound": "minecraft:item.armor.equip_iron",
+                "asset_id": f"{NS}:space_suit",
+            },
+            "minecraft:tooltip_display": {"hidden_components": ["minecraft:enchantments", "minecraft:unbreakable"]},
+        },
+    }
 
 
 def build_item(name, info):
-    body = info["body"]
-    decl = {"template": "minecraft:stick"}
-    m = re.search(r"Rarity\.([A-Z]+)", body)
-    if m:
-        decl["rarity"] = m.group(1).lower()
+    arguments, source = constructor_arguments(info["class"])
+    body = info["body"] + arguments
+    decl = {"template": TOOL_TEMPLATES.get(name, "minecraft:stick")}
+    rarity = item_rarity(name, body, source)
+    if rarity:
+        decl["rarity"] = rarity
+    if name in SUIT_PIECES:
+        return suit_piece(name, rarity)
+    if name in DEEPSLATE_TOOLS:
+        decl["components"] = deepslate_components(name)
+        return decl
+    if name in TOOL_TEMPLATES:
+        return decl
     m = re.search(r"\.stacksTo\(\s*(\d+)\s*\)", body)
     if m:
         decl["max_stack_size"] = max(1, min(99, int(m.group(1))))
-    m = re.search(r"\.durability\(\s*(\d+)\s*\)", body)
+    m = re.search(r"\.durability\(\s*([\w.]+)\s*\)", body)
     if m:
+        durability = integer_constant(m.group(1), source)
+        if durability is None:
+            raise ValueError(f"item:{name}: unknown durability {m.group(1)}")
         decl["max_stack_size"] = 1
-        decl["components"] = {"minecraft:max_damage": int(m.group(1))}
+        decl["components"] = {"minecraft:max_damage": durability}
     return decl
 
 
@@ -524,6 +613,7 @@ MENUS = {
     "machine9": {"slots": 9, "data_slots": 16},
     "machine18": {"slots": 18, "data_slots": 16},
     "console": {"slots": 1},
+    "quantum_terminal": {"slots": 1, "results": [0]},
     "ui2_radar": {"slots": 1},
     "ui2_cyborg": {"slots": 1},
 }
@@ -573,7 +663,7 @@ def generate():
             else:
                 skipped.append(f"item:{name} (entity {target} not declared)")
             continue
-        write_json(decl_root / "item" / f"{name}.json", refine_item(name, build_item(name, info)))
+        write_json(decl_root / "item" / f"{name}.json", build_item(name, info))
         item_count += 1
     for name, decl in MENUS.items():
         write_json(decl_root / "menu" / f"{name}.json", decl)

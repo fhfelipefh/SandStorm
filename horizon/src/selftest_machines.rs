@@ -66,6 +66,8 @@ const CRAFTS: &[Craft] = &[
         &[(2, "sandstorm:fiberglass_corrugated_sheet", 2)], Some(600)),
     craft("printer_copper_coil", "printer_3d", &[(0, "minecraft:copper_ingot", 1), (1, "sandstorm:scrap_metal", 1), (3, REDSTONE, 4)], None, 130,
         &[(2, "sandstorm:copper_coil", 1)], Some(600)),
+    craft("printer_refuses_registry_only_recipe", "printer_3d", &[(0, "sandstorm:silicon_wafer", 1), (1, "sandstorm:electric_component", 1), (3, REDSTONE, 4)], None, 330,
+        &[(0, "sandstorm:silicon_wafer", 1), (2, "", 0)], None),
     craft("nanite_nano_actuator", "nanite_fabricator", &[(0, "sandstorm:circuit_board", 1), (1, "sandstorm:sandworm_chitin", 1), (3, REDSTONE, 4)], None, 150,
         &[(2, "sandstorm:nano_actuator", 1)], Some(400)),
     craft("nanite_titanium_composite", "nanite_fabricator", &[(0, "sandstorm:sandworm_chitin", 1), (1, "sandstorm:scrap_metal", 1), (3, REDSTONE, 4)], None, 150,

@@ -1,10 +1,13 @@
 use crate::selftest_core::{
     Scenario, at, block_name, centre, data, entity_data, health, int, level, number, placed, same, spawn_natural,
-    tagged_exists,
+    tagged_exists, stack_text,
 };
-use mod_api::Tag;
+use crate::sys_util as util;
+use crate::ui_terminal::Action;
+use mod_api::{ItemStack, ServerHost, Tag};
 
 const AT: [i32; 3] = [0, 0, 0];
+const COW_HEALTH: &str = ",Health:40.0f,attributes:[{id:\"minecraft:max_health\",base:40.0d}]";
 
 const ENTITIES: [&str; 31] = [
     "sandworm", "cargo_drone", "excavator_vehicle", "megazord", "sandboard", "builder_drone", "cyborg_excavator",
@@ -40,13 +43,7 @@ fn summon(scenario: &mut Scenario, kind: &str, pos: [i32; 3], tag: &str, extra: 
 
 fn cow(scenario: &mut Scenario, offset: [i32; 3], tag: &str) {
     let pos = scenario.pos(offset[0], offset[1], offset[2]);
-    summon(
-        scenario,
-        "minecraft:cow",
-        pos,
-        tag,
-        ",Health:40.0f,attributes:[{id:\"minecraft:max_health\",base:40.0d}]",
-    );
+    summon(scenario, "minecraft:cow", pos, tag, COW_HEALTH);
 }
 
 fn pen(scenario: &mut Scenario) {
@@ -65,10 +62,7 @@ fn trap(index: usize, name: &str, damage: f64) -> Scenario {
     }
     let tag = format!("st_trap_{name}");
     cow(&mut scenario, [0, 1, 0], &tag);
-    if matches!(name, "kinetic_ejector_trap" | "thermal_vent_trap" | "cryo_freeze_mine") {
-        scenario.wait(20).set([1, 0, 0], "minecraft:redstone_block");
-    }
-    let expected = if name == "micro_singularity_trap" { 0.0 } else { damage };
+    let expected = damage;
     scenario.wait(match name {
         "retractable_spike_wall" => 15,
         "seismic_decoy_trap" => 90,
@@ -84,8 +78,7 @@ fn trap(index: usize, name: &str, damage: f64) -> Scenario {
             })
             .collect();
         match health(host, &probe) {
-            Some(left) if expected == 0.0 && left >= 40.0 => Ok(()),
-            Some(left) if expected > 0.0 && left <= 40.0 - expected => Ok(()),
+            Some(left) if left <= 40.0 - expected => Ok(()),
             Some(left) => Err(format!(
                 "health after trap: at most {} vs {left} (cow at {}, block {state:?})",
                 40.0 - expected,
@@ -95,6 +88,25 @@ fn trap(index: usize, name: &str, damage: f64) -> Scenario {
         }
     });
     scenario.run(format!("kill @e[tag={tag}]"));
+    scenario
+}
+
+fn contact_exclusion(index: usize, label: &str, trap: &str, excluded: &str, extra: &str) -> Scenario {
+    let mut scenario = placed(index, format!("trap_{trap}_ignores_{label}"));
+    pen(&mut scenario);
+    let id = format!("sandstorm:{trap}");
+    scenario.set(AT, &id).expect_block(AT, &id);
+    let above = scenario.pos(0, 1, 0);
+    let tag = format!("st_skip_{label}_{trap}");
+    summon(&mut scenario, excluded, above, &tag, extra);
+    let probe = tag.clone();
+    scenario.wait(30).check(move |host| same("excluded entity alive", "true".to_owned(), tagged_exists(host, &probe).to_string()));
+    scenario.expect_prop(AT, "active", "false");
+    scenario.run(format!("kill @e[tag={tag}]")).wait(25);
+    let victim = format!("st_after_{label}_{trap}");
+    cow(&mut scenario, [0, 1, 0], &victim);
+    scenario.wait(15).expect_prop(AT, "active", "true");
+    scenario.run(format!("kill @e[tag={victim}]"));
     scenario
 }
 
@@ -134,7 +146,8 @@ fn spike_gate(index: usize) -> Scenario {
         .set(AT, "sandstorm:crushing_spike_gate[open=true]")
         .wait(20)
         .expect_prop(AT, "open", "true");
-    cow(&mut scenario, AT, "st_gate");
+    let gate = scenario.pos(0, 0, 0);
+    summon(&mut scenario, "minecraft:cow", gate, "st_gate", &format!("{COW_HEALTH},NoAI:1b"));
     scenario.wait(10).set([1, 0, 0], "minecraft:redstone_block").wait(30).expect_prop(AT, "open", "false");
     scenario.check(|host| {
         let got = health(host, "st_gate").map_or_else(|| "victim gone".to_owned(), |v| v.to_string());
@@ -419,8 +432,85 @@ fn ship(index: usize) -> Scenario {
     scenario
 }
 
+fn terminal_state(host: &mut dyn ServerHost, pos: [i32; 3], carried: &Option<ItemStack>) -> String {
+    let Some(level) = level(host) else { return "no level".to_owned() };
+    let Some(snapshot) = crate::sys_storage::snapshot(host, level, pos) else { return "no terminal".to_owned() };
+    let entries: Vec<String> =
+        snapshot.entries.iter().map(|(stack, count)| format!("{} {count}", stack.item().id(host))).collect();
+    format!(
+        "carried {}, {}/{} [{}]",
+        stack_text(host, carried),
+        snapshot.stored,
+        snapshot.capacity,
+        entries.join(", ")
+    )
+}
+
+fn terminal(index: usize) -> Scenario {
+    let mut scenario = placed(index, "terminal_menu_moves_items_like_the_java_menu");
+    scenario
+        .set(AT, "sandstorm:quantum_disk_drive")
+        .set([1, 0, 0], "sandstorm:quantum_access_terminal")
+        .wait(5)
+        .load(AT, 0, "sandstorm:quantum_storage_cartridge_1k", 1)
+        .wait(5);
+    let pos = scenario.pos(1, 0, 0);
+    scenario.check(move |host| {
+        let Some(player) = crate::event_world::players(host).first().map(|player| player.uuid()) else {
+            return Err("player: present vs none".to_owned());
+        };
+        if !crate::ui_terminal::open(host, player, pos) {
+            return Err("menu opened: true vs false".to_owned());
+        }
+        let mut carried = util::stack_of(host, "minecraft:sand", 64);
+        let act = |host: &mut dyn ServerHost, action, index, item: &str, carried: &mut Option<ItemStack>| {
+            let hash = util::stack_of(host, item, 1)
+                .and_then(|stack| crate::ui_terminal::hash_stack(host, &stack))
+                .unwrap_or(0);
+            let id = crate::ui_terminal::button(action, index, hash);
+            crate::ui_terminal::act(host, player, pos, id, carried);
+        };
+        act(host, Action::InsertHeld, 0, "minecraft:sand", &mut carried);
+        same("insert held", "carried empty, 64/1000 [minecraft:sand 64]".to_owned(), terminal_state(host, pos, &carried))?;
+        act(host, Action::ExtractHalf, 0, "minecraft:sand", &mut carried);
+        same(
+            "extract half",
+            "carried minecraft:sand x32, 32/1000 [minecraft:sand 32]".to_owned(),
+            terminal_state(host, pos, &carried),
+        )?;
+        act(host, Action::ExtractStack, 0, "minecraft:sand", &mut carried);
+        same("extract onto cursor", "carried minecraft:sand x64, 0/1000 []".to_owned(), terminal_state(host, pos, &carried))?;
+        act(host, Action::InsertHeld, 0, "minecraft:sand", &mut carried);
+        let glass = util::stack_of(host, "minecraft:glass", 5);
+        util::set_slot(host, player, 9, glass);
+        act(host, Action::QuickInsert, 1, "minecraft:glass", &mut carried);
+        same(
+            "shift click from the inventory",
+            "carried empty, 69/1000 [minecraft:sand 64, minecraft:glass 5]".to_owned(),
+            terminal_state(host, pos, &carried),
+        )?;
+        act(host, Action::ShiftExtract, 1, "minecraft:glass", &mut carried);
+        same("shift extract", "carried empty, 64/1000 [minecraft:sand 64]".to_owned(), terminal_state(host, pos, &carried))?;
+        let glass: u32 = util::inventory(host, player)
+            .iter()
+            .filter(|(_, stack)| util::item_id(host, stack) == "minecraft:glass")
+            .map(|(_, stack)| stack.count())
+            .sum();
+        same("glass in inventory", "5".to_owned(), glass.to_string())
+    });
+    scenario.wait(30).check(|host| {
+        let players = crate::event_world::players(host);
+        let menu = players.first().and_then(|player| player.container_menu(host));
+        let closed = menu.is_some_and(|menu| menu.close_container(host));
+        same("menu closed", "true".to_owned(), closed.to_string())
+    });
+    scenario.run("clear @a minecraft:glass");
+    scenario
+}
+
 pub fn batches() -> Vec<Vec<Scenario>> {
     let mechanics = vec![
+        terminal(11),
         piston(0, "heavy_kinetic_piston", false),
         piston(1, "heavy_sticky_kinetic_piston", true),
         piston(2, "tectonic_kinetic_piston", false),
@@ -433,7 +523,20 @@ pub fn batches() -> Vec<Vec<Scenario>> {
         pipe(9, "fiberglass_chemical_pipe"),
         pipe(10, "smart_fluid_pipe"),
     ];
-    let traps = TRAPS.iter().enumerate().map(|(index, (name, damage))| trap(index, name, *damage)).collect();
+    let mut traps: Vec<Scenario> =
+        TRAPS.iter().enumerate().map(|(index, (name, damage))| trap(index, name, *damage)).collect();
+    let tamed = ",Owner:[I;1,2,3,4]";
+    for (offset, (label, block, excluded, extra)) in [
+        ("tamed_wolf", "micro_singularity_trap", "minecraft:wolf", tamed),
+        ("tamed_wolf", "mirage_hologram_trap", "minecraft:wolf", tamed),
+        ("tamed_wolf", "cryo_freeze_mine", "minecraft:wolf", tamed),
+        ("its_decoy", "mirage_hologram_trap", "sandstorm:mirage_decoy", ""),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        traps.push(contact_exclusion(TRAPS.len() + offset, label, block, excluded, extra));
+    }
     let entities = ENTITIES.iter().enumerate().map(|(index, name)| entity(index, name)).collect();
     let devices = vec![
         fence(0),

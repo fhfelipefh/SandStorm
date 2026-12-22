@@ -3,14 +3,12 @@ use crate::sys_util as util;
 use crate::ui2_canvas::trf;
 use crate::ui_layout::{self as layout, CONSOLE, contains, wrap};
 use mod_api::{
-    BlocklessMenuStillValidEvent, ClientHost, Identifier, LoopContext, MenuButtonClickEvent, MenuPart, MenuReplace,
+    BlocklessMenuStillValidEvent, ClientHost, LoopContext, MenuButtonClickEvent, MenuPart, MenuReplace,
     MenuScreenClickEvent, MenuScreenDrawEvent, MenuScreenEvent, MenuScreenTooltipEvent, Registrar, Screen, ServerHost,
     Text,
 };
 
 pub const ROWS: usize = 8;
-pub const COLUMNS: usize = 9;
-pub const PAGE: usize = 45;
 pub const CHAPTERS: u8 = 5;
 const REACH: f64 = 8.0;
 
@@ -21,7 +19,6 @@ const WHITE: u32 = 0xFFFF_FFFF;
 #[derive(Clone, Debug, PartialEq)]
 pub enum View {
     Datapad { chapter: u8, page: usize, statuses: String },
-    Terminal { page: usize, total: usize, entries: Vec<(String, i64)> },
     Pod { energy: i32, nutrients: i32, ready: bool },
     Station { count: i32, online: String, energy: i64 },
 }
@@ -30,8 +27,6 @@ pub enum View {
 pub enum Press {
     Show { chapter: u8, page: usize },
     Claim { chapter: u8, page: usize, row: usize },
-    Page(usize),
-    Take(usize),
     Activate,
     Transfer,
     Strike,
@@ -46,8 +41,6 @@ impl Press {
             Press::Claim { chapter, page, row } => {
                 100_000 + (i32::from(chapter) * 100 + number(page).min(99)) * 100 + number(row).min(99)
             }
-            Press::Page(page) => 2000 + number(page),
-            Press::Take(index) => 200_000 + i32::try_from(index).unwrap_or(0),
             Press::Activate => 3001,
             Press::Transfer => 3002,
             Press::Strike => 4001,
@@ -60,7 +53,6 @@ impl Press {
         let number = |value: i32| usize::try_from(value).ok();
         Some(match id {
             1000..2000 => Press::Show { chapter: chapter((id - 1000) / 100)?, page: number((id - 1000) % 100)? },
-            2000..=3000 => Press::Page(number(id - 2000)?),
             3001 => Press::Activate,
             3002 => Press::Transfer,
             4001 => Press::Strike,
@@ -69,7 +61,6 @@ impl Press {
                 let view = (id - 100_000) / 100;
                 Press::Claim { chapter: chapter(view / 100)?, page: number(view % 100)?, row: number(id % 100)? }
             }
-            200_000.. => Press::Take(number(id - 200_000)?),
             _ => return None,
         })
     }
@@ -99,13 +90,6 @@ fn status_of(statuses: &str, index: usize) -> char {
 pub fn encode(view: &View) -> Vec<u8> {
     match view {
         View::Datapad { chapter, page, statuses } => format!("D\t{chapter}\t{page}\t{statuses}"),
-        View::Terminal { page, total, entries } => {
-            let mut text = format!("T\t{page}\t{total}");
-            for (item, count) in entries {
-                text.push_str(&format!("\n{item}\t{count}"));
-            }
-            text
-        }
         View::Pod { energy, nutrients, ready } => format!("P\t{energy}\t{nutrients}\t{}", u8::from(*ready)),
         View::Station { count, online, energy } => format!("S\t{count}\t{online}\t{energy}"),
     }
@@ -114,23 +98,12 @@ pub fn encode(view: &View) -> Vec<u8> {
 
 pub fn decode(bytes: &[u8]) -> Option<View> {
     let text = std::str::from_utf8(bytes).ok()?;
-    let mut lines = text.split('\n');
-    let head: Vec<&str> = lines.next()?.split('\t').collect();
+    let head: Vec<&str> = text.split('\t').collect();
     Some(match head.as_slice() {
         ["D", chapter, page, statuses] => View::Datapad {
             chapter: chapter.parse().ok()?,
             page: page.parse().ok()?,
             statuses: (*statuses).to_owned(),
-        },
-        ["T", page, total] => View::Terminal {
-            page: page.parse().ok()?,
-            total: total.parse().ok()?,
-            entries: lines
-                .filter_map(|line| {
-                    let (item, count) = line.split_once('\t')?;
-                    Some((item.to_owned(), count.parse().ok()?))
-                })
-                .collect(),
         },
         ["P", energy, nutrients, ready] => View::Pod {
             energy: energy.parse().ok()?,
@@ -156,10 +129,6 @@ fn row(index: usize) -> [f32; 4] {
 
 fn claim_button(index: usize) -> [f32; 4] {
     [206.0, 34.0 + index as f32 * 13.0, 42.0, 12.0]
-}
-
-fn cell(index: usize) -> [f32; 4] {
-    [47.0 + (index % COLUMNS) as f32 * 18.0, 20.0 + (index / COLUMNS) as f32 * 18.0, 18.0, 18.0]
 }
 
 const PREVIOUS: [f32; 4] = [188.0, 141.0, 28.0, 12.0];
@@ -193,9 +162,6 @@ pub fn hit(view: &View, at: [f32; 2]) -> Option<Press> {
                 .find(|(line, (index, _))| contains(claim_button(*line), at) && status_of(statuses, *index) == 'R')
                 .map(|(line, _)| Press::Claim { chapter, page, row: line })
         }
-        View::Terminal { page, total, entries } => turn(at, *page, pages(*total, PAGE)).map(Press::Page).or_else(|| {
-            (0..entries.len()).find(|index| contains(cell(*index), at)).map(|index| Press::Take(page * PAGE + index))
-        }),
         View::Pod { .. } => {
             if contains(LEFT, at) {
                 Some(Press::Activate)
@@ -222,14 +188,6 @@ fn item_label(host: &dyn ClientHost, id: &str) -> String {
     host.translate(&format!("item.{dotted}"))
         .or_else(|| host.translate(&format!("block.{dotted}")))
         .unwrap_or_else(|| id.split(':').next_back().unwrap_or(id).replace('_', " "))
-}
-
-pub fn short_count(count: i64) -> String {
-    match count {
-        ..1000 => count.to_string(),
-        1000..1_000_000 => format!("{}K", count / 1000),
-        _ => format!("{}M", count / 1_000_000),
-    }
 }
 
 fn clipped(event: &MenuScreenDrawEvent<'_>, text: &str, width: f32) -> String {
@@ -298,24 +256,6 @@ fn draw_datapad(host: &dyn ClientHost, event: &mut MenuScreenDrawEvent<'_>, chap
 fn draw_view(host: &dyn ClientHost, event: &mut MenuScreenDrawEvent<'_>, view: &View) {
     match view {
         View::Datapad { chapter, page, statuses } => draw_datapad(host, event, *chapter, *page, statuses),
-        View::Terminal { page, total, entries } => {
-            let [x, y] = event.origin;
-            for index in 0..PAGE {
-                let [left, top, _, _] = cell(index);
-                event.draw.fill([x + left, y + top, 17.0, 17.0], 0xFF8B_8B8B);
-            }
-            for (index, (item, count)) in entries.iter().enumerate() {
-                let [left, top, _, _] = cell(index);
-                if let Some(key) = Identifier::parse(item).ok().and_then(|id| host.item_key(&id)) {
-                    event.draw.item(key, [x + left, y + top], 16.0);
-                }
-                let text = short_count(*count);
-                event.draw.text_scaled(&text, [x + left + 1.0, y + top + 11.0], WHITE, true, 0.5);
-            }
-            draw_line(event, [8.0, 118.0], &trf(host, "gui.sandstorm.hz.terminal.types", &[total.to_string()]));
-            draw_line(event, [8.0, 130.0], &translated(host, "gui.sandstorm.hz.terminal.hint"));
-            draw_pages(event, *page, pages(*total, PAGE));
-        }
         View::Pod { energy, nutrients, ready } => {
             draw_line(event, [8.0, 24.0], &trf(host, "gui.sandstorm.hz.pod.energy", &[energy.to_string()]));
             draw_meter(event, 35.0, i64::from(*energy), i64::from(crate::sys_clone::MAX_ENERGY), 0xFFE0_8A1E);
@@ -359,14 +299,6 @@ fn tooltip(host: &dyn ClientHost, view: &View, at: [f32; 2]) -> Vec<String> {
             .find(|(line, _)| contains(row(*line), at))
             .map(|(_, (_, quest))| quest_tooltip(host, quest))
             .unwrap_or_default(),
-        View::Terminal { entries, .. } => entries
-            .iter()
-            .enumerate()
-            .find(|(index, _)| contains(cell(*index), at))
-            .map(|(_, (item, count))| {
-                vec![item_label(host, item), trf(host, "gui.sandstorm.hz.terminal.stored", &[count.to_string()])]
-            })
-            .unwrap_or_default(),
         _ => Vec::new(),
     }
 }
@@ -378,7 +310,6 @@ fn current(host: &dyn ClientHost) -> Option<View> {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Console {
     Datapad { chapter: Option<u8>, page: usize },
-    Terminal { page: usize },
     Pod,
     Station,
 }
@@ -387,7 +318,6 @@ impl Console {
     fn block(self) -> Option<&'static str> {
         match self {
             Console::Datapad { .. } => None,
-            Console::Terminal { .. } => Some(crate::sys_storage::TERMINAL),
             Console::Pod => Some(crate::sys_clone::POD),
             Console::Station => Some(crate::sys_satellite::GROUND_STATION),
         }
@@ -407,13 +337,6 @@ impl Console {
                 let chapter = chapter.unwrap_or(focus);
                 let page = page.min(pages(chapter_quests(chapter).len(), ROWS) - 1);
                 Some(View::Datapad { chapter, page, statuses })
-            }
-            Console::Terminal { page } => {
-                let all = crate::sys_storage::ui_entries(host, player, pos?)?;
-                let page = page.min(pages(all.len(), PAGE) - 1);
-                let total = all.len();
-                let entries = all.into_iter().skip(page * PAGE).take(PAGE).collect();
-                Some(View::Terminal { page, total, entries })
             }
             Console::Pod => {
                 let (energy, nutrients, ready) = crate::sys_clone::ui_state(host, player, pos?)?;
@@ -465,7 +388,6 @@ fn pressed(host: &mut dyn ServerHost, player: u128, press: Press, pos: Option<[i
         (_, Some(pos)) => {
             let found = block_at(host, pos)?;
             let console = match press {
-                Press::Page(_) | Press::Take(_) => Console::Terminal { page: 0 },
                 Press::Activate | Press::Transfer => Console::Pod,
                 Press::Strike | Press::Refresh => Console::Station,
                 _ => return None,
@@ -474,11 +396,6 @@ fn pressed(host: &mut dyn ServerHost, player: u128, press: Press, pos: Option<[i
                 return None;
             }
             match press {
-                Press::Page(page) => return Some(Console::Terminal { page }),
-                Press::Take(index) => {
-                    crate::sys_storage::ui_withdraw(host, player, pos, index);
-                    return Some(Console::Terminal { page: index / PAGE });
-                }
                 Press::Activate => crate::sys_clone::activate(host, player, pos),
                 Press::Transfer => {
                     crate::sys_clone::transfer(host, player, pos);
@@ -549,8 +466,6 @@ mod ui_console_rules {
             Press::Show { chapter: 1, page: 0 },
             Press::Show { chapter: 5, page: 3 },
             Press::Claim { chapter: 5, page: 3, row: 7 },
-            Press::Page(12),
-            Press::Take(511),
             Press::Activate,
             Press::Transfer,
             Press::Strike,
@@ -568,7 +483,6 @@ mod ui_console_rules {
     fn views_round_trip_through_the_menu_data() {
         let views = [
             View::Datapad { chapter: 2, page: 1, statuses: "CROL".to_owned() },
-            View::Terminal { page: 0, total: 1, entries: vec![("minecraft:sand".to_owned(), 70_000)] },
             View::Pod { energy: 90_000, nutrients: 40, ready: true },
             View::Station { count: 0, online: String::new(), energy: 20_000 },
         ];
@@ -589,18 +503,6 @@ mod ui_console_rules {
         assert_eq!(hit(&view, at), Some(Press::Claim { chapter: 1, page: 0, row: 0 }));
         let listed: usize = (1..=CHAPTERS).map(|chapter| chapter_quests(chapter).len()).sum();
         assert_eq!(listed, QUESTS.len());
-    }
-
-    #[test]
-    fn terminal_cells_and_pages_map_to_absolute_entries() {
-        let entries = vec![("minecraft:sand".to_owned(), 1); 45];
-        let view = View::Terminal { page: 1, total: 100, entries };
-        let at = [cell(10)[0] + 1.0, cell(10)[1] + 1.0];
-        assert_eq!(hit(&view, at), Some(Press::Take(55)));
-        assert_eq!(hit(&view, [NEXT[0] + 1.0, NEXT[1] + 1.0]), Some(Press::Page(2)));
-        assert_eq!(hit(&view, [PREVIOUS[0] + 1.0, PREVIOUS[1] + 1.0]), Some(Press::Page(0)));
-        assert!(cell(PAGE - 1)[1] + 18.0 <= PREVIOUS[1]);
-        assert_eq!(short_count(70_000), "70K");
     }
 
     #[test]

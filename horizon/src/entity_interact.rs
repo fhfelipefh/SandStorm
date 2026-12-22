@@ -140,6 +140,7 @@ fn apply(host: &mut dyn ServerHost, species: Species, entity: EntityRef, player:
             }
             memory.set_uuid("owner", player.uuid());
             memory.set_flag("overridden", true);
+            entity.add_tag(host, crate::item_fx::OVERRIDDEN_TAG);
             memory.set_flag("sitting", false);
             memory.set_flag("deactivated", false);
             set_allegiance(host, species, entity, true);
@@ -160,6 +161,7 @@ fn apply(host: &mut dyn ServerHost, species: Species, entity: EntityRef, player:
         Action::Override => {
             memory.set_uuid("owner", player.uuid());
             memory.set_flag("overridden", true);
+            entity.add_tag(host, crate::item_fx::OVERRIDDEN_TAG);
             set_allegiance(host, species, entity, true);
             feedback(host, "minecraft:block.beacon.activate");
         }

@@ -1,5 +1,5 @@
 use crate::machine::{MachineState, TickOutcome, fuel_energy};
-use crate::recipe::{Held, find_recipe, find_unlisted_printer_recipe};
+use crate::recipe::{Held, Recipe, find_printer_recipe, find_recipe};
 use mod_api::{
     BlockEntityPart, BlockEntityTickEvent, BlockEntityTicksEvent, BlockPart, CanPlaceItemEvent, Compound, Host, Identifier, ItemKey, ItemStack,
     ServerHost, Tag,
@@ -44,6 +44,26 @@ fn describe(host: &dyn Host, stack: &Option<ItemStack>) -> Option<(String, u32)>
 
 fn as_held(entry: &Option<(String, u32)>) -> Option<Held<'_>> {
     entry.as_ref().map(|(item, count)| Held { item, count: *count })
+}
+
+fn printer(
+    _: &str,
+    in0: Option<Held<'_>>,
+    in1: Option<Held<'_>>,
+    out: Option<Held<'_>>,
+    max_stack: &dyn Fn(&str) -> u32,
+) -> Option<&'static Recipe> {
+    find_printer_recipe(in0, in1, out, |item| max_stack(item))
+}
+
+fn listed(
+    machine: &str,
+    in0: Option<Held<'_>>,
+    in1: Option<Held<'_>>,
+    out: Option<Held<'_>>,
+    max_stack: &dyn Fn(&str) -> u32,
+) -> Option<&'static Recipe> {
+    find_recipe(machine, in0, in1, out, |item| max_stack(item))
 }
 
 #[mod_api::horizon_part]
@@ -91,11 +111,8 @@ impl BlockEntityPart for MachinePart {
                 .and_then(|key| host.max_stack_size(key))
                 .unwrap_or(64)
         };
-        let recipe = find_recipe(config.name, as_held(&in0), as_held(&in1), as_held(&out), max_stack).or_else(|| {
-            (config.name == "printer_3d")
-                .then(|| find_unlisted_printer_recipe(as_held(&in0), as_held(&in1), as_held(&out), max_stack))
-                .flatten()
-        });
+        let find = if config.name == "printer_3d" { printer } else { listed };
+        let recipe = find(config.name, as_held(&in0), as_held(&in1), as_held(&out), &max_stack);
 
         let outcome = state.tick(recipe.is_some(), 1);
         if outcome == TickOutcome::Completed {

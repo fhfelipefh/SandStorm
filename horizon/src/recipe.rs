@@ -62,34 +62,50 @@ pub fn find_recipe(
     })
 }
 
-macro_rules! unlisted {
-    ($slot0:expr, $slot1:expr, $output:literal) => {
+macro_rules! printed {
+    ($slot0:expr, $slot1:expr, $output:literal, $count:literal) => {
         Recipe {
             machine: "sandstorm:printer_3d",
-            output: Stack { item: $output, count: 1 },
-            slot0: &[Stack { item: $slot0, count: 1 }],
+            output: Stack { item: $output, count: $count },
+            slot0: $slot0,
             slot1: $slot1,
-            energy_cost: 100,
+            energy_cost: 10,
             process_ticks: 100,
         }
     };
 }
 
-static UNLISTED_PRINTER: [Recipe; 5] = [
-    unlisted!("sandstorm:titanium_chitin_composite", &[Stack { item: "sandstorm:pressure_seal", count: 1 }], "sandstorm:hypo_injector"),
-    unlisted!("minecraft:glass", &[], "sandstorm:fiberglass"),
-    unlisted!("minecraft:glass_pane", &[], "sandstorm:fiberglass"),
-    unlisted!("sandstorm:scrap_metal", &[Stack { item: "minecraft:copper_ingot", count: 1 }], "sandstorm:copper_coil"),
-    unlisted!("sandstorm:raw_silicon", &[Stack { item: "minecraft:copper_ingot", count: 1 }], "sandstorm:copper_coil"),
+const fn one(item: &'static str) -> Stack {
+    Stack { item, count: 1 }
+}
+
+const SILICON: &[Stack] = &[one("sandstorm:raw_silicon")];
+const FILLER: &[Stack] = &[one("sandstorm:raw_silicon"), one("sandstorm:scrap_metal")];
+const ACTUATOR: &[Stack] = &[one("sandstorm:nano_actuator")];
+const GLASSES: &[Stack] = &[one("minecraft:glass"), one("minecraft:glass_pane")];
+const FIBERGLASS: &[Stack] = &[one("sandstorm:fiberglass")];
+const COPPER: &[Stack] = &[one("minecraft:copper_ingot")];
+
+static PRINTER_BLOCK: [Recipe; 10] = [
+    printed!(&[one("sandstorm:silicon_wafer")], FILLER, "sandstorm:circuit_board", 1),
+    printed!(&[one("sandstorm:circuit_board")], ACTUATOR, "sandstorm:plasma_rifle", 1),
+    printed!(SILICON, SILICON, "sandstorm:electric_component", 1),
+    printed!(&[one("sandstorm:titanium_chitin_composite")], &[one("sandstorm:pressure_seal")], "sandstorm:hypo_injector", 1),
+    printed!(GLASSES, GLASSES, "sandstorm:fiberglass", 2),
+    printed!(GLASSES, &[], "sandstorm:fiberglass", 1),
+    printed!(FIBERGLASS, ACTUATOR, "sandstorm:fiberglass_turbine_blade", 1),
+    printed!(FIBERGLASS, FIBERGLASS, "sandstorm:fiberglass_corrugated_sheet", 2),
+    printed!(COPPER, FILLER, "sandstorm:copper_coil", 1),
+    printed!(&[one("sandstorm:scrap_metal")], COPPER, "sandstorm:copper_coil", 1),
 ];
 
-pub fn find_unlisted_printer_recipe(
+pub fn find_printer_recipe(
     in0: Option<Held<'_>>,
     in1: Option<Held<'_>>,
     out: Option<Held<'_>>,
     max_stack: impl Fn(&str) -> u32 + Copy,
 ) -> Option<&'static Recipe> {
-    UNLISTED_PRINTER.iter().find(|recipe| {
+    PRINTER_BLOCK.iter().find(|recipe| {
         (!recipe.slot1.is_empty() || in1.is_none()) && recipe.accepts(in0, in1) && recipe.output_fits(out, max_stack)
     })
 }
@@ -114,6 +130,37 @@ mod tests {
             "sandstorm:plasma_rifle" | "sandstorm:vibro_cryknife" => 1,
             _ => 64,
         }
+    }
+
+    #[test]
+    fn printer_crafts_what_the_java_block_crafts() {
+        let limit = |item: &str| match item {
+            "sandstorm:plasma_rifle" | "sandstorm:hypo_injector" => 1,
+            _ => 64,
+        };
+        let made = |in0: &str, in1: Option<&str>| {
+            let second = in1.and_then(|item| held(item, 1));
+            find_printer_recipe(held(in0, 1), second, None, limit).map(|recipe| (recipe.output.item, recipe.output.count))
+        };
+        assert_eq!(made("sandstorm:silicon_wafer", Some("sandstorm:scrap_metal")), Some(("sandstorm:circuit_board", 1)));
+        assert_eq!(made("minecraft:glass", None), Some(("sandstorm:fiberglass", 1)));
+        assert_eq!(made("minecraft:glass", Some("minecraft:glass_pane")), Some(("sandstorm:fiberglass", 2)));
+        assert_eq!(made("minecraft:copper_ingot", Some("sandstorm:raw_silicon")), Some(("sandstorm:copper_coil", 1)));
+        assert_eq!(made("sandstorm:scrap_metal", Some("minecraft:copper_ingot")), Some(("sandstorm:copper_coil", 1)));
+        for (in0, in1) in [
+            ("sandstorm:raw_silicon", "minecraft:copper_ingot"),
+            ("sandstorm:silicon_wafer", "sandstorm:electric_component"),
+            ("sandstorm:circuit_board", "sandstorm:silicon_wafer"),
+            ("sandstorm:scrap_metal", "sandstorm:electric_component"),
+            ("sandstorm:scrap_metal", "sandstorm:scrap_metal"),
+            ("sandstorm:scrap_metal", "sandstorm:silicon_wafer"),
+            ("sandstorm:scrap_metal", "sandstorm:mineral_salt"),
+        ] {
+            assert_eq!(made(in0, Some(in1)), None, "{in0} {in1}");
+        }
+        let full = held("sandstorm:plasma_rifle", 1);
+        let rifle = find_printer_recipe(held("sandstorm:circuit_board", 1), held("sandstorm:nano_actuator", 1), full, limit);
+        assert!(rifle.is_none());
     }
 
     #[test]
