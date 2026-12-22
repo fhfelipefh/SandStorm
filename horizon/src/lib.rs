@@ -91,11 +91,12 @@ mod fuel_silo;
 mod ruins;
 mod spaceship;
 mod machine;
+mod containers;
 mod recipe;
 mod recipes_data;
 mod runtime;
 
-use mod_api::{self, ChunkLoadEvent, Hooks, RegistrationContext, Registrar, ServerHost, ServerTickEvent};
+use mod_api::{self, ChunkLoadEvent, DataPackFilesEvent, Hooks, RegistrationContext, Registrar, ServerHost, ServerTickEvent};
 use runtime::{ChemicalRefineryPart, DesalinationPart, HydroponicPart, MachineConfig, MachinePart};
 
 const MACHINES: &[MachineConfig] = &[
@@ -115,6 +116,10 @@ impl Hooks for SandStorm {
                 loot::requeue(command, attempts);
             }
         }
+    }
+
+    fn data_pack_files(&self, _: &mut dyn ServerHost, event: &mut DataPackFilesEvent<'_>) {
+        event.files.extend(vanilla_recipes::pack_files());
     }
 
     fn chunk_load(&self, host: &mut dyn ServerHost, event: &mut ChunkLoadEvent<'_>) {
@@ -137,6 +142,7 @@ impl Hooks for SandStorm {
         let desalination = r.block_entity_type("desalination_filter").blocks(&["desalination_filter"]).build();
         r.block_entity_part(&desalination, DesalinationPart::new())
             .expect("native desalination block entity");
+        containers::register(r);
         let generator = terrain::DesertPlanet {
             sand: r.block_key("minecraft:sand"),
             sandstone: r.block_key("minecraft:sandstone"),
@@ -334,6 +340,7 @@ mod transponder_telemetry_rules;
 mod trial_chamber_technological_integration_test;
 mod vanilla_monster_suppression_handler_rules;
 mod vault_door_model_rules;
+mod vanilla_recipes;
 mod vec3;
 mod vehicle_models_rules;
 mod vulture_nest_block_rules;

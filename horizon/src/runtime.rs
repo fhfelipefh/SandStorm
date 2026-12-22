@@ -1,7 +1,7 @@
 use crate::machine::{MachineState, TickOutcome, fuel_energy};
 use crate::recipe::{Held, find_recipe};
 use mod_api::{
-    BlockEntityPart, BlockEntityTickEvent, BlockEntityTicksEvent, BlockPart, Compound, Host, Identifier, ItemKey, ItemStack,
+    BlockEntityPart, BlockEntityTickEvent, BlockEntityTicksEvent, BlockPart, CanPlaceItemEvent, Compound, Host, Identifier, ItemKey, ItemStack,
     ServerHost, Tag,
 };
 
@@ -50,6 +50,10 @@ impl BlockPart for MachinePart {}
 
 #[mod_api::horizon_part]
 impl BlockEntityPart for MachinePart {
+    fn can_place_item(&self, event: &mut CanPlaceItemEvent<'_>) -> Option<bool> {
+        Some(crate::containers::allows(self.config.name, event.slot as usize, event.stack.item()))
+    }
+
     fn block_entity_ticks(&self, _: &dyn Host, event: &mut BlockEntityTicksEvent<'_>) {
         if event.block == self.block {
             event.ticks = true;
@@ -139,6 +143,10 @@ impl BlockPart for ChemicalRefineryPart {}
 
 #[mod_api::horizon_part]
 impl BlockEntityPart for ChemicalRefineryPart {
+    fn can_place_item(&self, event: &mut CanPlaceItemEvent<'_>) -> Option<bool> {
+        Some(crate::containers::allows("chemical_refinery", event.slot as usize, event.stack.item()))
+    }
+
     fn block_entity_ticks(&self, _: &dyn Host, event: &mut BlockEntityTicksEvent<'_>) {
         if event.block == self.block {
             event.ticks = true;
@@ -206,6 +214,10 @@ impl BlockPart for HydroponicPart {}
 
 #[mod_api::horizon_part]
 impl BlockEntityPart for HydroponicPart {
+    fn can_place_item(&self, event: &mut CanPlaceItemEvent<'_>) -> Option<bool> {
+        Some(crate::containers::allows("hydroponic_chamber", event.slot as usize, event.stack.item()))
+    }
+
     fn block_entity_ticks(&self, _: &dyn Host, event: &mut BlockEntityTicksEvent<'_>) {
         if event.block == self.block {
             event.ticks = true;
@@ -278,6 +290,10 @@ impl BlockPart for DesalinationPart {}
 
 #[mod_api::horizon_part]
 impl BlockEntityPart for DesalinationPart {
+    fn can_place_item(&self, event: &mut CanPlaceItemEvent<'_>) -> Option<bool> {
+        Some(crate::containers::allows("desalination_filter", event.slot as usize, event.stack.item()))
+    }
+
     fn block_entity_ticks(&self, _: &dyn Host, event: &mut BlockEntityTicksEvent<'_>) {
         if event.block == self.block {
             event.ticks = true;

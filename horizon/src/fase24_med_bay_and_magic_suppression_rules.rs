@@ -37,7 +37,7 @@ mod fase24_med_bay_and_magic_suppression_rules {
     #[test]
     fn should_verify_all_overridden_vanilla_recipes_exist() {
         for recipe in ["enchanting_table.json", "brewing_stand.json", "anvil.json", "chipped_anvil.json", "damaged_anvil.json"] {
-            assert_exists(&horizon_path("data/minecraft/recipe").join(recipe));
+            assert_exists(&horizon_path("../src/main/resources/data/minecraft/recipe").join(recipe));
         }
     }
 
