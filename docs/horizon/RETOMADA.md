@@ -1,288 +1,68 @@
-# SandStorm no Horizon: ponto de retomada (2026-12-21)
+# SandStorm no Horizon: estado em 2026-12-21
 
-Objetivo: equivalência de 100% com o mod Java, que continua intocado. O PR é a última coisa, só depois de tudo portado e testado no jogo.
+Branch `feat/horizon-compat`, na worktree `SandStorm-horizon`. Apenas commits locais: nada enviado ao remoto, sem PR. O mod Java continua sendo a referência.
 
-## Onde está
+## Verificado no jogo
 
-- Worktree: `C:\Users\fhgam\Documents\GitHub\SandStorm-horizon`
-- Branch: `feat/horizon-compat`. Commits apenas locais: nada foi enviado ao remoto e não há PR.
-- Crate Rust: `horizon/`. SDK do Horizon: `horizon/.horizon/` (ignorado pelo git, precisa existir na máquina).
-- `horizon/data` e `horizon/assets` também não são versionados. Regenere com `python tools/horizon_sync.py`.
+- `native-build` compila o mod contra o motor do Horizon.
+- O jogo carrega, e um mundo do tipo **Sandstorm** nasce com o jogador na cabine da nave, no deserto, com o kit inicial.
+- O log dessa sessão não trouxe erros do mod.
 
-## Como verificar
+Nada além disso foi testado no jogo. "Ligado" abaixo quer dizer compilado e registrado.
 
-```powershell
-python tools/horizon_sync.py
-```
+## Verificação
 
-```powershell
-cd horizon; cargo test; cargo horizon-mod check; cd ..
-```
+1. `python tools/horizon_sync.py`
+2. Em `horizon/`: `cargo test`, `cargo horizon-mod check`, `cargo horizon-mod build`
+3. `./gradlew test --rerun` e `./gradlew build` (sem `--rerun` o cache esconde falhas dos guards)
+4. Instalar o `.hmod` na instância `sandstorm-dev`, rodar `native-build` e abrir o jogo
 
-```powershell
-./gradlew test build
-```
+O passo 4 pega erros que os testes não pegam: arquivos fora dos `.rs` e partes anexadas em duplicidade.
 
-Última verificação: `cargo test` 1226 passam, 0 falham, 118 ignorados. `./gradlew test` e `./gradlew build` passam.
+Última rodada: cargo 1420 passam, 0 falham, 118 ignorados; Java 1833 testes e build verdes.
 
-## O que já está pronto
+Os testes Rust cobrem regras puras, e muitos espelhos `_rules` só leem o código Java. Não são prova de paridade.
 
-- Declarações geradas pelo sync: 188 blocos, 236 itens, 39 tipos de entidade, 2 fluidos, 113 receitas de máquina, aba criativa.
-- Block entities nativas (6): `ChemicalRefineryBlockEntity`, `DesalinationFilterBlockEntity`, `HydroponicChamberBlockEntity`, `MaterialDeconstructorBlockEntity`, `NaniteFabricatorBlockEntity`, `Printer3DBlockEntity`.
-- Gerador de chunks do planeta desértico (aproximação: o Horizon não carrega o `noise_settings` do mod).
-- Ruínas e dungeons por `chunk_load`, baús do outpost e do bunker e spawns por fila de comandos.
-- Nave caída: apenas o template perto de (0,4).
-- Receitas vanilla sobrescritas copiadas pelo sync (falta confirmar no jogo que o Horizon as aplica).
+## Ligado ao jogo
 
-## Testes: o que os números não dizem
+- Blocos, itens, entidades e receitas declarados.
+- Energia e máquinas de processamento, água, vida e armazenamento.
+- Clima, sísmica, traje, restrições, fauna e a maior parte dos comandos `/sandstorm`.
+- Nave, ruínas e dungeons mobiliadas, castelo por comando.
+- Mobs hostis, verme, montarias, projéteis.
+- Armas, consumíveis, ferramentas, armadilhas, pistões, tubos, porta de cofre.
+- Quests, clonagem, satélites, armazenamento quântico, megaestruturas, matriz morfável.
 
-- Todas as classes de teste Java fora de `architecture/` têm arquivo Rust, mas isso **não é paridade**.
-- 210 arquivos têm módulo `_rules` (espelho parcial). Muitos apenas leem o código Java ou os recursos, sem executar lógica Rust.
-- 118 testes `#[ignore]` em 31 arquivos, a maioria com corpo vazio. Cada um é uma lacuna.
+## Testar no jogo
 
-  - `cybernetic_golem_companion_rules.rs`: 3
-  - `cybernetic_golem_sand_escape_rules.rs`: 2
-  - `deep_core_drill_rules.rs`: 3
-  - `deepslate_tools_rules.rs`: 2
-  - `desalination_filter_block_entity_rules.rs`: 1
-  - `desalination_filter_mechanisms_model_rules.rs`: 2
-  - `dew_condenser_block_rules.rs`: 2
-  - `dimension_travel_and_phantom_suppression_rules.rs`: 6
-  - `dungeon_pipe_integrity_and_ground_connection_rules.rs`: 3
-  - `electric_furnace_and_carbon_rules.rs`: 2
-  - `emp_paralysis_handler_rules.rs`: 1
-  - `enemy_damage_integration_rules.rs`: 3
-  - `excavator_vehicle_entity_rules.rs`: 5
-  - `exhibition_gallery_manager_rules.rs`: 3
-  - `extended_machine_menu_rules.rs`: 6
-  - `fase16_biomes_and_features_rules.rs`: 2
-  - `fase17_logistics_and_industry_rules.rs`: 2
-  - `fase18_spike_fortifications_rules.rs`: 2
-  - `fase19_megastructure_rules.rs`: 7
-  - `fase21_extremophile_mycology_rules.rs`: 3
-  - `fase22_bio_pharmacology_rules.rs`: 4
-  - `fase23_molecular_modifier_test.rs`: 2
-  - `fase24_med_bay_and_magic_suppression_test.rs`: 9
-  - `fase25_bio_cybernetics_test.rs`: 11
-  - `fase26_autonomous_cyborgs_rules.rs`: 6
-  - `fase27_swarm_and_docking_rules.rs`: 7
-  - `fase28_holo_tactical_spire_rules.rs`: 3
-  - `fase29_quantum_cloning_rules.rs`: 2
-  - `fase30_plasma_defense_rules.rs`: 5
-  - `fase32_megazord_upgrades_rules.rs`: 4
-  - `fase33_orbital_satellites_rules.rs`: 5
+1. Máquinas abrem menu, recebem item e produzem; energia passa entre blocos.
+2. Os menus vanilla escolhidos funcionam.
+3. As receitas sobrescritas substituem as vanilla.
+4. Baús das estruturas vêm com loot.
+5. Persistência após salvar e recarregar.
+6. Armas, armadilhas, pistões, quests, clonagem e comandos.
 
-## O que falta
+## Lacunas conhecidas
 
-A API do Horizon tem hooks para quase tudo (interação com blocos e itens, ticks e dano de entidades, comandos, menus, spawn, respawn). A lista está em `horizon/target/debug/build/horizon-mod-vocab-*/out/mod_api_generated.rs`, em `trait Hooks`. O mod hoje implementa só `register`, `server_tick` e `chunk_load`.
+- Sem telas customizadas: datapad vira chat, botões viram agachar+usar ou redstone.
+- Mobs aparecem como zumbi ou lobo, sem animações; projéteis são só partículas; sem hologramas nem HUD do traje.
+- Vários drones, golem, cyber hound, mole, ciborgues, nômade, besouro, grazer e curator têm só atributos e objetivos básicos.
+- Comandos `auto`, `terraformer`, castelo morfável e várias variantes de `build` e `debug`.
+- Terraformador atmosférico e zonas de proteção (escudo, amortecimento, mob wards, chiller).
+- Caixa bônus, XP de fornalha, depósito de XP no condensador, cartucho sináptico no bloco, rappel com harness, parte dos efeitos de satélite, rotina de ciborgue do uplink.
+- Bomba de irrigação fora da carga sem fio.
+- Terreno aproximado: o Horizon não carrega o `noise_settings`.
 
-### 1. Lógica escrita e ainda não ligada ao jogo
+## A confirmar no Java
 
-Estes módulos não são alcançados por nenhum registro ou hook: `brackish`, `chip`, `clone_network_saved_data`, `colossal_castle`, `combat_rebalance`, `config`, `dew_condenser`, `dew_condenser_block_entity`, `electric_fence_pylon`, `energy`, `flashlight_focal_model`, `fuel_silo`, `geothermal`, `ion_sandstorm`, `irrigation`, `metrics`, `molecular`, `number_format`, `player_suit_saved_data`, `procedural_ruins_manager`, `processor`, `radar`, `ruins_saved_data`, `sandstorm_weather_component`, `sandworm_ai`, `sandworm_state`, `seismic`, `specs`, `suit`, `suit_survival`, `suit_upgrade`, `terraforming`, `thermal`, `thermal_generator`, `vec3`, `vibration`, `weather`, `wireless`, `wireless_solar_receiver`.
+Turbina eólica, gerador térmico básico e manivela têm recepção máxima 0 e nunca armazenam energia. O porte repete o comportamento.
 
-### 2. Block entities (64 de 70)
+## Entrega
 
-- [ ] `AcousticDefensePylonBlockEntity`
-- [ ] `AmnioticIncubatorBlockEntity`
-- [ ] `AtmosphericCarbonExtractorBlockEntity`
-- [ ] `AtmosphericTerraformerBlockEntity`
-- [ ] `AutoAssemblyLineBlockEntity`
-- [ ] `AutonomousSonicTurretBlockEntity`
-- [ ] `BasicThermalGeneratorBlockEntity`
-- [ ] `BioRegenerationPodBlockEntity`
-- [ ] `BioreactorVatBlockEntity`
-- [ ] `BiosphereDoorBlockEntity`
-- [ ] `CompactSlabPistonBlockEntity`
-- [ ] `CrushingSpikeGateBlockEntity`
-- [ ] `CryoRevivalVatBlockEntity`
-- [ ] `CryogenicAtmosphericChillerBlockEntity`
-- [ ] `CryostasisPodBlockEntity`
-- [ ] `CyborgDockingStationBlockEntity`
-- [ ] `CyborgIncubatorVatBlockEntity`
-- [ ] `DeepCoreBoreholeBlockEntity`
-- [ ] `DeepCoreDrillBlockEntity`
-- [ ] `DewCondenserBlockEntity`
-- [ ] `ElectricArcFurnaceBlockEntity`
-- [ ] `ElectricFencePylonBlockEntity`
-- [ ] `FiberglassChemicalPipeBlockEntity`
-- [ ] `GridMonitorConsoleBlockEntity`
-- [ ] `HandCrankedGeneratorBlockEntity`
-- [ ] `HeavyKineticPistonBlockEntity`
-- [ ] `HoloTacticalSpireBlockEntity`
-- [ ] `InsulatedFurnaceBlockEntity`
-- [ ] `IrrigationPumpBlockEntity`
-- [ ] `IrrigationSprinklerBlockEntity`
-- [ ] `KineticRailgunBlockEntity`
-- [ ] `KineticShieldGeneratorBlockEntity`
-- [ ] `LithoPlasmaExtractorBlockEntity`
-- [ ] `MegastructureConstructorBlockEntity`
-- [ ] `MobWardEmitterBlockEntity`
-- [ ] `MolecularModifierBlockEntity`
-- [ ] `MorphingFluidTransitionBlockEntity`
-- [ ] `MorphingMatrixCoreBlockEntity`
-- [ ] `NeuralOverdriveModuleBlockEntity`
-- [ ] `OrbitalGroundStationBlockEntity`
-- [ ] `OrbitalMassDriverBlockEntity`
-- [ ] `PlasmaShieldGeneratorBlockEntity`
-- [ ] `QuantumSleeperPodBlockEntity`
-- [ ] `RadioactiveWasteBarrelBlockEntity`
-- [ ] `RappelAnchorBlockEntity`
-- [ ] `SandSuctionQuarryBlockEntity`
-- [ ] `SandstoneCrateBlockEntity`
-- [ ] `SandstoneFurnaceBlockEntity`
-- [ ] `SmartFluidPipeBlockEntity`
-- [ ] `SolidStateAccumulatorBlockEntity`
-- [ ] `SpectralSurveyTelescopeBlockEntity`
-- [ ] `SteelFurnaceBlockEntity`
-- [ ] `StellarSingularityReactorBlockEntity`
-- [ ] `StormWindTurbineBlockEntity`
-- [ ] `SubspaceGatewayBlockEntity`
-- [ ] `SupercriticalHeatExchangerBlockEntity`
-- [ ] `SynapticCondenserBlockEntity`
-- [ ] `SynapticRepairerBlockEntity`
-- [ ] `TectonicKineticPistonBlockEntity`
-- [ ] `ThermalGeneratorBlockEntity`
-- [ ] `VaultDoorControllerBlockEntity`
-- [ ] `WirelessSolarReceiverBlockEntity`
-- [ ] `WptRelayTowerBlockEntity`
-- [ ] `XpVacuumBlockEntity`
+Testar no jogo, corrigir, um único push com CI verde e, só com aprovação, o PR.
 
-### 3. Entidades (comportamento, IA, montaria)
+## Regras
 
-Os tipos são declarados por template; não há comportamento nativo. `GravitonSphereEntity` e `MedBaySeatEntity` nem são declaradas (precisam de código nativo).
-
-- [ ] `ApexSandwormEntity`
-- [ ] `AquiferBeetleEntity`
-- [ ] `BuilderDroneEntity`
-- [ ] `CargoDroneEntity`
-- [ ] `CrawlerDroneEntity`
-- [ ] `CuratorSentinelEntity`
-- [ ] `CyberHoundEntity`
-- [ ] `CyberMoleEntity`
-- [ ] `CyberSteedEntity`
-- [ ] `CyberneticGolemEntity`
-- [ ] `CyborgBuilderEntity`
-- [ ] `CyborgEntity`
-- [ ] `CyborgExcavatorEntity`
-- [ ] `CyborgHarvesterEntity`
-- [ ] `DefectiveSentinelEntity`
-- [ ] `DerelictAutomatonEntity`
-- [ ] `ExcavatorVehicleEntity`
-- [ ] `FanghornEntity`
-- [ ] `FiberglassSpearEntity`
-- [ ] `FrostclawEntity`
-- [ ] `GlinthawkEntity`
-- [ ] `GravitonSphereEntity`
-- [ ] `GrazerEntity`
-- [ ] `LaborerUnitEntity`
-- [ ] `MedBaySeatEntity`
-- [ ] `MegazordEntity`
-- [ ] `MiniNukeProjectileEntity`
-- [ ] `MirageDecoyEntity`
-- [ ] `NomadScavengerEntity`
-- [ ] `NutrientBombEntity`
-- [ ] `ParalyticToxinDartEntity`
-- [ ] `RappelHarnessEntity`
-- [ ] `SandboardEntity`
-- [ ] `SandwormEntity`
-- [ ] `ScavengerVultureEntity`
-- [ ] `ScoutDroneEntity`
-- [ ] `ScrapSentinelEntity`
-- [ ] `SeismicScorpionEntity`
-- [ ] `SmokeGrenadeEntity`
-- [ ] `StunGrenadeEntity`
-- [ ] `WardenAndroidEntity`
-- [ ] `WaterwingEntity`
-
-### 4. Handlers, managers e trackers Java
-
-Conferir um a um; alguns já têm regras em Rust, mas não ligadas.
-
-- [ ] `AcousticDefenseTracker`
-- [ ] `AutoModeManager`
-- [ ] `BasicThermalGeneratorManager`
-- [ ] `BedRestrictionHandler`
-- [ ] `CompanionProtectionHandler`
-- [ ] `CryoVaultReactorManager`
-- [ ] `CryogenicChillerManager`
-- [ ] `CyberneticGolemRecallHandler`
-- [ ] `CyborgSwarmManager`
-- [ ] `DesertMobSpawnManager`
-- [ ] `DesertPredationHandler`
-- [ ] `DimensionPortalRestrictionHandler`
-- [ ] `EmpParalysisHandler`
-- [ ] `ExhibitionGalleryManager`
-- [ ] `FusedSpaceSuitHandler`
-- [ ] `GameMetricsTracker`
-- [ ] `HandCrankedGeneratorManager`
-- [ ] `KineticShieldTracker`
-- [ ] `MagicSuppressionHandler`
-- [ ] `MegazordPilotReachHandler`
-- [ ] `MobWardTracker`
-- [ ] `MugenInfinityHandler`
-- [ ] `MultiplayerSpawnHandler`
-- [ ] `NutrientTerraformingManager`
-- [ ] `ProceduralRuinsManager`
-- [ ] `QuestRewardHandler`
-- [ ] `RecipeUnlockHandler`
-- [ ] `RustMigrationManager`
-- [ ] `SandstormWeatherHandler`
-- [ ] `SatelliteNetworkManager`
-- [ ] `SeismicSurvivalHandler`
-- [ ] `ShowcaseCinematicManager`
-- [ ] `SolidStateAccumulatorManager`
-- [ ] `SpaceshipLandingManager`
-- [ ] `SuitSurvivalHandler`
-- [ ] `SupercriticalHeatExchangerManager`
-- [ ] `TacticalDodgeHandler`
-- [ ] `TechnologyToolRestrictionHandler`
-- [ ] `ThermalGeneratorManager`
-- [ ] `VanillaMonsterSuppressionHandler`
-- [ ] `WirelessSolarReceiverManager`
-- [ ] `WptRelayTowerManager`
-
-### 5. Comandos (nenhum registrado)
-
-- [ ] `SandstormAutoCommand`
-- [ ] `SandstormBuildCommand`
-- [ ] `SandstormClaimCommand`
-- [ ] `SandstormDebugCommand`
-- [ ] `SandstormMorphingCastleCommand`
-- [ ] `SandstormPlantCommand`
-- [ ] `SandstormTerraformerCommand`
-- [ ] `SandstormWeatherCommand`
-- [ ] `SandwormShowcaseCommand`
-
-### 6. Menus e telas
-
-- Menus (49): `AmnioticIncubatorMenu`, `AtmosphericCarbonExtractorMenu`, `AtmosphericTerraformerMenu`, `AutoAssemblyLineMenu`, `AutonomousSonicTurretMenu`, `BasicThermalGeneratorMenu`, `BioRegenerationPodMenu`, `BioreactorVatMenu`, `ChemicalRefineryMenu`, `CryoRevivalVatMenu`, `CryogenicAtmosphericChillerMenu`, `CyborgDockingStationMenu`, `CyborgIncubatorMenu`, `CyborgTelemetryMenu`, `DeepCoreBoreholeMenu`, `DeepCoreDrillMenu`, `DesalinationFilterMenu`, `DewCondenserMenu`, `ElectricArcFurnaceMenu`, `ElectricFencePylonMenu`, `GridMonitorConsoleMenu`, `HoloTacticalSpireMenu`, `HydroponicChamberMenu`, `IrrigationPumpMenu`, `KineticRailgunMenu`, `KineticShieldMenu`, `LithoPlasmaExtractorMenu`, `MachineMenu`, `MaterialDeconstructorMenu`, `MegastructureConstructorMenu`, `MolecularModifierMenu`, `MorphingMatrixCoreMenu`, `NaniteFabricatorMenu`, `NomadScavengerMenu`, `OrbitalGroundStationMenu`, `OrbitalMassDriverMenu`, `PlasmaShieldMenu`, `Printer3DMenu`, `QuantumControllerMenu`, `QuantumDiskDriveMenu`, `QuantumSleeperMenu`, `QuantumTerminalMenu`, `SandSuctionQuarryMenu`, `SandstoneWorkbenchMenu`, `SolidStateAccumulatorMenu`, `SpectralSurveyTelescopeMenu`, `StellarSingularityReactorMenu`, `SupercriticalHeatExchangerMenu`, `ThermalGeneratorMenu`
-- Telas (50): `AmnioticIncubatorScreen`, `AnomalyRadarScreen`, `AtmosphericCarbonExtractorScreen`, `AtmosphericTerraformerScreen`, `AutoAssemblyLineScreen`, `AutonomousSonicTurretScreen`, `BaseMachineScreen`, `BasicThermalGeneratorScreen`, `BioRegenerationPodScreen`, `BioreactorVatScreen`, `ChemicalRefineryScreen`, `CryoRevivalVatScreen`, `CryogenicAtmosphericChillerScreen`, `CyborgDockingStationScreen`, `CyborgIncubatorScreen`, `CyborgTelemetryScreen`, `DeepCoreBoreholeScreen`, `DeepCoreDrillScreen`, `DesalinationFilterScreen`, `DewCondenserScreen`, `ElectricArcFurnaceScreen`, `ElectricFencePylonScreen`, `GridMonitorConsoleScreen`, `HoloTacticalSpireScreen`, `HydroponicChamberScreen`, `IrrigationPumpScreen`, `KineticRailgunScreen`, `KineticShieldScreen`, `LithoPlasmaExtractorScreen`, `MaterialDeconstructorScreen`, `MegastructureConstructorScreen`, `MolecularModifierScreen`, `MorphingMatrixCoreScreen`, `NaniteFabricatorScreen`, `NomadScavengerScreen`, `OrbitalGroundStationScreen`, `OrbitalMassDriverScreen`, `PlasmaShieldScreen`, `Printer3DScreen`, `QuantumControllerScreen`, `QuantumDiskDriveScreen`, `QuantumSleeperScreen`, `QuantumTerminalScreen`, `SandSuctionQuarryScreen`, `SolidStateAccumulatorScreen`, `SpectralSurveyTelescopeScreen`, `StellarSingularityReactorScreen`, `SupercriticalHeatExchangerScreen`, `SurvivalDatapadScreen`, `ThermalGeneratorScreen`
-
-### 7. Blocos, itens e outros sistemas
-
-- Interações das classes em `content/block` e `content/item` (clique, pisar, redstone, pistões, portas, trilhos, tubulações).
-- Rede/payloads, quests e datapad, satélites, clonagem, armazenamento quântico, sons e renderização do cliente.
-
-### 8. Estruturas
-
-- Castelo colossal: módulo existe, não é gerado no jogo.
-- Silo de combustível: módulo existe, não ligado (o Java também nunca o sorteia).
-- Baús e mobília do castelo e das dungeons.
-- Nave: fundação, cabine, estações de trabalho, conteúdo dos baús, respawn.
-
-### 9. Entrega, nesta ordem
-
-1. Instalar o `.hmod` na instância `sandstorm-dev` (`mod.sandstorm:true` em `horizon-mods.txt`) e compilar com `horizon-launcher native-build --instance sandstorm-dev --trust-native-code`.
-2. Testar no jogo.
-3. `./gradlew test build` verde, `git status` limpo, um único push e CI verde.
-4. PR, só com aprovação explícita.
-
-## Como seguir
-
-Trabalho feito por uma única sessão do Claude, com modelos oficiais da Anthropic, sem agentes nem orquestração.
-
-## Regras que continuam valendo
-
-- `AGENTS.md`: Java sem comentários, sem imports inline ou não usados; nada de push sem testes verdes.
-- Nunca tocar em `C:\Users\fhgam\curseforge\`.
-- Não contar teste vazio, ignorado ou de literal como equivalência.
+- `AGENTS.md` vale para o Java.
+- Nunca tocar na pasta do CurseForge.
+- Não contar teste vazio ou ignorado como equivalência.
