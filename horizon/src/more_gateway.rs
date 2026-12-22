@@ -342,8 +342,6 @@ impl BlockEntityPart for GatewayPart {
 }
 
 pub fn register(r: &mut dyn Registrar) {
-    let key = r.block_key(BLOCK);
-    r.block_part(key, GatewayPart);
     let kind = r.block_entity_type("subspace_gateway").blocks(&["subspace_gateway"]).build();
     r.block_entity_part(&kind, GatewayPart).expect("native subspace gateway block entity");
 }

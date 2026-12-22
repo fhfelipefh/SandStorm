@@ -999,7 +999,6 @@ pub fn register(r: &mut dyn Registrar) {
             .expect("native energy block entity");
         for name in blocks {
             let key = block(r, name);
-            r.block_part(key, EnergyPart { kind, keys, effects });
             let Some(container) = container(kind) else {
                 continue;
             };

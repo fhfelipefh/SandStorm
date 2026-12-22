@@ -447,8 +447,6 @@ impl BlockEntityPart for PistonPart {
 
 pub fn register(r: &mut dyn Registrar) {
     for (name, piston) in PISTONS {
-        let key = r.block_key(&format!("sandstorm:{name}"));
-        r.block_part(key, PistonPart(piston));
         let kind = r.block_entity_type(name).blocks(&[name]).build();
         r.block_entity_part(&kind, PistonPart(piston)).expect("native piston block entity");
     }
