@@ -1,14 +1,14 @@
-# SandStorm no Horizon: estado em 2026-12-21
+# SandStorm no Horizon: estado em 2026-12-22
 
-Branch `feat/horizon-compat`, na worktree `SandStorm-horizon`. Apenas commits locais: nada enviado ao remoto, sem PR. O mod Java continua sendo a referência.
+Branch `feat/horizon-compat`, na worktree `SandStorm-horizon`. Publicado no remoto, sem PR. O mod Java continua sendo a referência.
 
 ## Verificado no jogo
 
-- `native-build` compila o mod contra o motor do Horizon.
-- O jogo carrega, e um mundo do tipo **Sandstorm** nasce com o jogador na cabine da nave, no deserto, com o kit inicial.
-- O log dessa sessão não trouxe erros do mod.
+- `native-build` compila o mod contra o motor do Horizon e o jogo carrega.
+- Num mundo do tipo **Sandstorm**, a nave é igual à do Java (4454 posições salvas, zero diferenças) e não há mobs dentro dela.
+- O HUD de bateria e temperatura aparece.
 
-Nada além disso foi testado no jogo. "Ligado" abaixo quer dizer compilado e registrado.
+Nada além disso foi testado no jogo. Em especial, o nascimento na cabine num mundo novo, depois das últimas correções, ainda não foi conferido.
 
 ## Verificação
 
@@ -35,23 +35,24 @@ Os testes Rust cobrem regras puras, e muitos espelhos `_rules` só leem o códig
 
 ## Testar no jogo
 
-1. Máquinas abrem menu, recebem item e produzem; energia passa entre blocos.
-2. Os menus vanilla escolhidos funcionam.
-3. As receitas sobrescritas substituem as vanilla.
-4. Baús das estruturas vêm com loot.
-5. Persistência após salvar e recarregar.
+1. Mundo novo: o jogador nasce dentro da cabine.
+2. Modelos e texturas das entidades, inclusive escala e orientação.
+3. Telas das máquinas, datapad, terminal quântico, cápsula e estação terrestre.
+4. Máquinas produzem e a energia passa entre blocos.
+5. Receitas sobrescritas, baús das estruturas, persistência após recarregar.
 6. Armas, armadilhas, pistões, quests, clonagem e comandos.
 
 ## Lacunas conhecidas
 
-- Sem telas customizadas: datapad vira chat, botões viram agachar+usar ou redstone.
-- Mobs aparecem como zumbi ou lobo, sem animações; projéteis são só partículas; sem hologramas nem HUD do traje.
-- Vários drones, golem, cyber hound, mole, ciborgues, nômade, besouro, grazer e curator têm só atributos e objetivos básicos.
-- Comandos `auto`, `terraformer`, castelo morfável e várias variantes de `build` e `debug`.
-- Terraformador atmosférico e zonas de proteção (escudo, amortecimento, mob wards, chiller).
-- Caixa bônus, XP de fornalha, depósito de XP no condensador, cartucho sináptico no bloco, rappel com harness, parte dos efeitos de satélite, rotina de ciborgue do uplink.
-- Bomba de irrigação fora da carga sem fio.
+- Sem telas próprias para radar, torreta, telescópio, tanque criogênico, ciborgues, lançador de massa, escudo cinético e terraformador.
+- HUD sem Mugen, injetor e interferência magnética; sem partículas de tempestade; rótulos das telas fixos em inglês.
+- Lanterna sem feixe real: dá visão noturna.
+- Graviton sphere e assento da medbay sem renderização; laser do drone construtor, item do drone de carga e viseira dos ciborgues sem visual.
+- Ciborgues sem ordem global do holo spire, emergência, refrigerante e integridade; golem sem tecla de recall.
+- Comandos `debug setup|structure <instalação>`, `debug swarm` e a construção `armored_vault`.
+- Escudo de plasma, rappel com harness e caixa bônus sem mundo com baú vanilla.
 - Terreno aproximado: o Horizon não carrega o `noise_settings`.
+- A areia não cai após edições em lote, porque não há atualização de vizinhos.
 
 ## A confirmar no Java
 
