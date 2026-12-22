@@ -94,6 +94,21 @@ pub fn decide(species: Species, item: &str, sneaking: bool, state: Target) -> Ac
     }
 }
 
+pub fn refusal(species: Species, item: &str, state: Target) -> Option<&'static str> {
+    if item == "sandstorm:reprogrammer_tool" {
+        return match species {
+            Species::CyberSteed if state.owned => Some("message.sandstorm.cyber_steed_already_tamed"),
+            Species::CyberHound if state.owned => Some("message.sandstorm.cyber_hound_already_tamed"),
+            Species::CyberMole if state.owned => Some("message.sandstorm.cyber_mole_already_tamed"),
+            Species::CyberMole if !state.deactivated => Some("message.sandstorm.cyber_mole_firewall_active"),
+            _ => None,
+        };
+    }
+    let hackable = matches!(species, Species::Fanghorn | Species::Frostclaw | Species::Glinthawk | Species::Grazer | Species::CyberMole | Species::Waterwing | Species::Vulture);
+    (item == "sandstorm:neural_override_lance" && state.owned && hackable)
+        .then_some("message.sandstorm.override_already_overridden")
+}
+
 fn consume(host: &mut dyn ServerHost, player: PlayerRef, hand: Hand) {
     if player.is_creative(host) == Some(true) {
         return;
@@ -249,7 +264,9 @@ pub fn on_interact(side: HostSide, event: &mut EntityInteractEvent<'_>) -> Optio
     let ridden = entity.is_vehicle(host) == Some(true);
     let action = decide(species, &item, sneaking, state_of(&memory, Some(player.uuid()), ridden));
     if action == Action::Nothing {
-        return None;
+        let key = refusal(species, &item, state_of(&memory, Some(player.uuid()), ridden))?;
+        tell(host, player, key);
+        return Some(InteractionResult::Success);
     }
     apply(host, species, entity, player, event.hand, action, &mut memory);
     store(host, entity, memory);
