@@ -51,6 +51,23 @@ impl Scenario {
         self
     }
 
+    pub fn merge_entity_routine(&mut self, tag: &'static str) -> &mut Self {
+        self.check(move |host| {
+            let level = level(host).ok_or_else(|| "overworld: present vs none".to_owned())?;
+            let entity = level
+                .entities_in(host, [2900.0, 0.0, 2900.0], [4100.0, 320.0, 4100.0])
+                .unwrap_or_default()
+                .into_iter()
+                .find(|entity| entity.tags(host).is_some_and(|tags| tags.iter().any(|found| found == tag)))
+                .ok_or_else(|| format!("{tag}: present vs none"))?;
+            let mut memory = crate::entity_world::load(host, entity).unwrap_or_default();
+            memory.set("routine", 3);
+            memory.set("energy", 100);
+            crate::entity_world::store(host, entity, memory);
+            Ok(())
+        })
+    }
+
     pub fn pos(&self, dx: i32, dy: i32, dz: i32) -> [i32; 3] {
         [self.at[0] + dx, self.at[1] + dy, self.at[2] + dz]
     }
@@ -231,11 +248,12 @@ pub fn spawn_natural(host: &mut dyn ServerHost, kind: &str, pos: [f64; 3]) -> Op
 }
 
 fn log(host: &mut dyn ServerHost, line: &str) {
-    let mut line = line.replace(['\n', '\r', '§', '@'], " ");
-    if line.chars().count() > 900 {
-        line = line.chars().take(900).collect();
+    let line: Vec<char> = line.replace(['\n', '\r', '§', '@'], " ").chars().take(1400).collect();
+    for (index, part) in line.chunks(220).enumerate() {
+        let text: String = part.iter().collect();
+        let prefix = if index == 0 { "" } else { "SELFTEST ... " };
+        host.commands().run_command(&format!("say {prefix}{text}"));
     }
-    host.commands().run_command(&format!("say {line}"));
 }
 
 struct Suite {
@@ -250,7 +268,6 @@ struct Suite {
 }
 
 static SUITE: Mutex<Option<Suite>> = Mutex::new(None);
-
 pub fn enabled() -> bool {
     static ENABLED: OnceLock<bool> = OnceLock::new();
     *ENABLED.get_or_init(|| std::env::var("SANDSTORM_SELFTEST").is_ok_and(|value| value == "1"))
@@ -373,6 +390,8 @@ fn prepare(host: &mut dyn ServerHost, batch: &[Scenario]) {
 fn build_floor(host: &mut dyn ServerHost, at: [i32; 3]) {
     host.commands().run_command(&format!("fill {} minecraft:air", area(at, 0, 12)));
     host.commands().run_command(&format!("fill {} minecraft:smooth_stone", area(at, -1, -1)));
+    let [x, y, z] = at;
+    host.commands().run_command(&format!("kill @e[type=!minecraft:player,x={x},y={y},z={z},distance=..40]"));
 }
 
 fn cleanup(host: &mut dyn ServerHost, origin: [i32; 3]) {

@@ -55,6 +55,7 @@ fn containers(r: &mut dyn Registrar) {
 
 pub fn register(r: &mut dyn Registrar) {
     register_particles(r);
+    let _ = r.declare_fluid("synaptic_fluid");
     containers(r);
 
     tank(r, "dew_condenser", "minecraft:water", crate::dew_condenser::MAX_WATER, false, true);

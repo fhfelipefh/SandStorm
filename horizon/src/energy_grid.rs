@@ -50,6 +50,18 @@ impl Source {
     }
 }
 
+#[derive(Debug, Default, PartialEq)]
+pub struct Census {
+    pub receivers: Vec<[i32; 3]>,
+    pub thermal: i64,
+    pub exchangers: i64,
+    pub exchanger_rate: i64,
+    pub relays: i64,
+    pub accumulators: i64,
+    pub discharging: i64,
+    pub stored: i64,
+}
+
 struct Entry {
     source: Source,
     seen: i64,
@@ -90,6 +102,41 @@ impl Grid {
             .map(|(_, rate)| rate)
             .max()
             .unwrap_or(0)
+    }
+
+    pub fn census(&self, dim: &str, now: i64) -> Census {
+        let mut census = Census::default();
+        for ((d, pos), entry) in &self.entries {
+            if d != dim || !alive(entry.seen, now) {
+                continue;
+            }
+            match entry.source {
+                Source::Thermal { burning } => census.thermal += i64::from(burning),
+                Source::Exchanger { rate } if rate > 0 => {
+                    census.exchangers += 1;
+                    census.exchanger_rate += rate;
+                }
+                Source::Receiver { .. } => census.receivers.push(*pos),
+                Source::Relay { .. } => census.relays += 1,
+                Source::Accumulator { discharging, stored } => {
+                    census.accumulators += 1;
+                    census.discharging += i64::from(discharging);
+                    census.stored += stored;
+                }
+                _ => {}
+            }
+        }
+        census
+    }
+
+    pub fn accumulator_charge(&self, dim: &str, pos: [i32; 3], now: i64) -> i64 {
+        let reaches = self.entries.iter().any(|((d, at), entry)| {
+            d == dim
+                && alive(entry.seen, now)
+                && matches!(entry.source, Source::Accumulator { .. })
+                && entry.source.reach().is_some_and(|(radius, _)| distance_sq(pos, *at) <= radius * radius)
+        });
+        if reaches { ACCUMULATOR_RATE } else { 0 }
     }
 
     pub fn primary_charge(&self, dim: &str, pos: [i32; 3], now: i64) -> i64 {

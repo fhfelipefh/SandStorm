@@ -19,6 +19,7 @@ pub fn register(r: &mut dyn Registrar) {
 }
 
 pub fn tick(host: &mut dyn ServerHost) {
+    crate::more_pipes::tick(host);
     crate::more_pistons::tick(host);
     crate::more_gateway::tick(host);
     crate::more_traps::tick(host);
@@ -30,6 +31,7 @@ pub fn tick(host: &mut dyn ServerHost) {
 }
 
 pub fn reset() {
+    crate::more_pipes::reset();
     crate::more_pistons::reset();
     crate::more_gateway::reset();
     crate::more_traps::reset();

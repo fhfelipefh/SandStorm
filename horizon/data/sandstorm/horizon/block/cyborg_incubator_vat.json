@@ -19,10 +19,21 @@
     },
     "powered": {
       "type": "boolean"
+    },
+    "stage": {
+      "type": "enum",
+      "values": [
+        "0",
+        "1",
+        "2",
+        "3",
+        "4"
+      ]
     }
   },
   "default_state": {
     "facing": "north",
-    "powered": "false"
+    "powered": "false",
+    "stage": "0"
   }
 }

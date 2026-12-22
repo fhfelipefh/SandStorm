@@ -13,13 +13,13 @@ pub const REPAIRER_CAPACITY: i32 = 8_000;
 pub const VACUUM_CAPACITY: i32 = 16_000;
 const CONDENSER: &str = "sandstorm:synaptic_condenser";
 
-fn tank_of(host: &mut dyn ServerHost, level: LevelRef, pos: [i32; 3]) -> Option<(BlockEntityRef, i32)> {
+pub fn tank_of(host: &mut dyn ServerHost, level: LevelRef, pos: [i32; 3]) -> Option<(BlockEntityRef, i32)> {
     let entity = host.block_entity(level, pos)?;
     let data = entity.data(host)?;
     Some((entity, read_tank(&data)))
 }
 
-fn set_tank(host: &mut dyn ServerHost, entity: BlockEntityRef, amount: i32) {
+pub fn set_tank(host: &mut dyn ServerHost, entity: BlockEntityRef, amount: i32) {
     let mut patch = Compound::new();
     write_tank(&mut patch, FLUID, amount);
     let _ = entity.merge_data(host, patch);
@@ -280,6 +280,7 @@ pub enum Click {
     Condenser,
     Repairer,
     Vacuum,
+    Overdrive,
 }
 
 pub struct ClickPart(pub Click);
@@ -327,6 +328,20 @@ impl BlockPart for ClickPart {
         let (entity, amount) = tank_of(host, level, click.pos)?;
         let held = click.stack.map(|stack| stack.item().id(host)).unwrap_or_default();
         match self.0 {
+            Click::Overdrive => {
+                let mut shown = amount;
+                if held == "sandstorm:synaptic_fluid_bucket"
+                    && amount + 1000 <= crate::gap3_grid::OVERDRIVE_CAPACITY
+                    && click.stack.is_some_and(|stack| swap(host, player, click.hand, stack, "minecraft:bucket"))
+                {
+                    shown = amount + 1000;
+                    set_tank(host, entity, shown);
+                }
+                let active = entity.data(host).is_some_and(|data| crate::proc_common::read_int(&data, "active") != 0);
+                let state = if active { "§aAtivo" } else { "§7Standby" };
+                let line = format!("§3[OVERDRIVE] §b{shown} / {} mB | {state}", crate::gap3_grid::OVERDRIVE_CAPACITY);
+                let _ = player.action_bar(host, Text::literal(line));
+            }
             Click::Vacuum => report(host, player, "VACUO DE XP", amount, VACUUM_CAPACITY),
             Click::Condenser => {
                 let mut shown = amount;

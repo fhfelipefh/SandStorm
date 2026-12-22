@@ -62,6 +62,38 @@ pub fn find_recipe(
     })
 }
 
+macro_rules! unlisted {
+    ($slot0:expr, $slot1:expr, $output:literal) => {
+        Recipe {
+            machine: "sandstorm:printer_3d",
+            output: Stack { item: $output, count: 1 },
+            slot0: &[Stack { item: $slot0, count: 1 }],
+            slot1: $slot1,
+            energy_cost: 100,
+            process_ticks: 100,
+        }
+    };
+}
+
+static UNLISTED_PRINTER: [Recipe; 5] = [
+    unlisted!("sandstorm:titanium_chitin_composite", &[Stack { item: "sandstorm:pressure_seal", count: 1 }], "sandstorm:hypo_injector"),
+    unlisted!("minecraft:glass", &[], "sandstorm:fiberglass"),
+    unlisted!("minecraft:glass_pane", &[], "sandstorm:fiberglass"),
+    unlisted!("sandstorm:scrap_metal", &[Stack { item: "minecraft:copper_ingot", count: 1 }], "sandstorm:copper_coil"),
+    unlisted!("sandstorm:raw_silicon", &[Stack { item: "minecraft:copper_ingot", count: 1 }], "sandstorm:copper_coil"),
+];
+
+pub fn find_unlisted_printer_recipe(
+    in0: Option<Held<'_>>,
+    in1: Option<Held<'_>>,
+    out: Option<Held<'_>>,
+    max_stack: impl Fn(&str) -> u32 + Copy,
+) -> Option<&'static Recipe> {
+    UNLISTED_PRINTER.iter().find(|recipe| {
+        (!recipe.slot1.is_empty() || in1.is_none()) && recipe.accepts(in0, in1) && recipe.output_fits(out, max_stack)
+    })
+}
+
 pub fn machines() -> Vec<&'static str> {
     let mut ids: Vec<&'static str> = RECIPES.iter().map(|recipe| recipe.machine).collect();
     ids.sort_unstable();

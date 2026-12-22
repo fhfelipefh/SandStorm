@@ -36,6 +36,10 @@ impl Pylon {
         self.mode = mode.rem_euclid(3);
     }
 
+    pub fn set_redstone_powered(&mut self, powered: bool) {
+        self.redstone_powered = powered;
+    }
+
     pub fn cycle_mode(&mut self) {
         self.mode = (self.mode + 1) % 3;
     }

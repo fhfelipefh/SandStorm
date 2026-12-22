@@ -16,6 +16,12 @@ pub fn view(name: &str) -> Option<&'static dyn View> {
         "spectral_survey_telescope" => &crate::ui2_telescope::TelescopeView,
         "autonomous_sonic_turret" => &crate::ui2_turret::TurretView,
         "orbital_mass_driver" => &crate::ui2_driver::DriverView,
+        "bio_regeneration_pod" => &crate::gap3_cyber::PodView,
+        "cyborg_incubator_vat" => &crate::gap3_cyber::VatView,
+        "cyborg_docking_station" => &crate::gap3_cyber::DockView,
+        "grid_monitor_console" => &crate::gap3_grid::GridView,
+        "kinetic_railgun" => &crate::gap3_weapons::RailgunView,
+        "electric_fence_pylon" => &crate::gap3_weapons::PylonView,
         _ => return None,
     })
 }

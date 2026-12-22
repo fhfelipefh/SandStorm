@@ -8,7 +8,6 @@ use std::sync::{Mutex, PoisonError};
 
 const GATE: &str = "sandstorm:crushing_spike_gate";
 const TRAPDOOR: &str = "sandstorm:collapsible_trapdoor";
-const DOOR: &str = "sandstorm:biosphere_door";
 const AQUIFER: &str = "sandstorm:brackish_aquifer";
 const ANCHORS: [&str; 2] = ["sandstorm:rappel_anchor", "sandstorm:glowing_rappel_anchor"];
 const ROPES: [&str; 2] = ["sandstorm:rappel_rope", "sandstorm:glowing_rappel_rope"];
@@ -31,13 +30,11 @@ struct Rope {
 
 static CRUSHES: Mutex<Vec<Crush>> = Mutex::new(Vec::new());
 static GATE_CHANGES: Mutex<Vec<(&'static str, [i32; 3])>> = Mutex::new(Vec::new());
-static OPEN_DOORS: Mutex<Vec<(LevelRef, [i32; 3])>> = Mutex::new(Vec::new());
 static ROPE_JOBS: Mutex<Vec<Rope>> = Mutex::new(Vec::new());
 
 pub fn reset() {
     CRUSHES.lock().unwrap_or_else(PoisonError::into_inner).clear();
     GATE_CHANGES.lock().unwrap_or_else(PoisonError::into_inner).clear();
-    OPEN_DOORS.lock().unwrap_or_else(PoisonError::into_inner).clear();
     ROPE_JOBS.lock().unwrap_or_else(PoisonError::into_inner).clear();
 }
 
@@ -270,7 +267,6 @@ pub fn tick(host: &mut dyn ServerHost) {
     }
     crushes(host);
     ropes(host);
-    doors(host);
 }
 
 fn crushes(host: &mut dyn ServerHost) {
@@ -350,45 +346,6 @@ fn rope_step(host: &mut dyn ServerHost, job: &mut Rope) -> bool {
             false
         }
     }
-}
-
-fn doors(host: &mut dyn ServerHost) {
-    let players = crate::event_world::players(host);
-    let Some(first) = players.first().and_then(|player| player.level(host)) else {
-        return;
-    };
-    if first.game_time(host).unwrap_or(0) % 5 != 0 {
-        return;
-    }
-    let mut wanted = Vec::new();
-    for player in players {
-        let (Some(level), Some(at)) = (player.level(host), player.entity().position(host)) else {
-            continue;
-        };
-        let origin = fx::block_of(at);
-        for x in -4..=4 {
-            for y in -4..=4 {
-                for z in -4..=4 {
-                    let pos = [origin[0] + x, origin[1] + y, origin[2] + z];
-                    if block_at(host, level, pos) == DOOR && !wanted.contains(&(level, pos)) {
-                        wanted.push((level, pos));
-                    }
-                }
-            }
-        }
-    }
-    let previous = std::mem::take(&mut *OPEN_DOORS.lock().unwrap_or_else(PoisonError::into_inner));
-    for (level, pos) in &wanted {
-        if !is_open(host, *level, *pos) {
-            set_property(host, *level, *pos, "open", "true");
-        }
-    }
-    for (level, pos) in previous {
-        if !wanted.contains(&(level, pos)) && block_at(host, level, pos) == DOOR {
-            set_property(host, level, pos, "open", "false");
-        }
-    }
-    *OPEN_DOORS.lock().unwrap_or_else(PoisonError::into_inner) = wanted;
 }
 
 fn attach(r: &mut dyn Registrar, block: &str, fixture: Fixture) -> BlockKey {

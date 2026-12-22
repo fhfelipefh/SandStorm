@@ -124,6 +124,7 @@ EXTRA_STATES = {
     },
     "heavy_sap_cactus": {"sap_level": (numbers(3), "0"), "age": (numbers(15), "0")},
     "chitinolytic_fungus": {"age": (numbers(3), "0")},
+    "cyborg_incubator_vat": {"stage": (numbers(4), "0")},
 }
 
 DEFAULT_OVERRIDES = {
@@ -517,7 +518,9 @@ def sync_tree(src, dst):
 
 
 MENUS = {
+    "machine4": {"slots": 4, "data_slots": 16},
     "machine5": {"slots": 5, "data_slots": 16},
+    "machine6": {"slots": 6, "data_slots": 16},
     "machine9": {"slots": 9, "data_slots": 16},
     "machine18": {"slots": 18, "data_slots": 16},
     "console": {"slots": 1},

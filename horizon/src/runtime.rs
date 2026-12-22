@@ -1,5 +1,5 @@
 use crate::machine::{MachineState, TickOutcome, fuel_energy};
-use crate::recipe::{Held, find_recipe};
+use crate::recipe::{Held, find_recipe, find_unlisted_printer_recipe};
 use mod_api::{
     BlockEntityPart, BlockEntityTickEvent, BlockEntityTicksEvent, BlockPart, CanPlaceItemEvent, Compound, Host, Identifier, ItemKey, ItemStack,
     ServerHost, Tag,
@@ -13,6 +13,7 @@ pub struct MachineConfig {
     pub input1: Option<usize>,
     pub output: usize,
     pub battery: usize,
+    pub energy_cost: i32,
 }
 
 pub struct MachinePart {
@@ -68,6 +69,7 @@ impl BlockEntityPart for MachinePart {
         }
 
         let mut state = MachineState::new(config.max_progress);
+        state.energy_cost_per_tick = config.energy_cost;
         state.energy = read_int(&fields.nbt, "energy");
         state.progress = read_int(&fields.nbt, "progress");
 
@@ -89,7 +91,11 @@ impl BlockEntityPart for MachinePart {
                 .and_then(|key| host.max_stack_size(key))
                 .unwrap_or(64)
         };
-        let recipe = find_recipe(config.name, as_held(&in0), as_held(&in1), as_held(&out), max_stack);
+        let recipe = find_recipe(config.name, as_held(&in0), as_held(&in1), as_held(&out), max_stack).or_else(|| {
+            (config.name == "printer_3d")
+                .then(|| find_unlisted_printer_recipe(as_held(&in0), as_held(&in1), as_held(&out), max_stack))
+                .flatten()
+        });
 
         let outcome = state.tick(recipe.is_some(), 1);
         if outcome == TickOutcome::Completed {
@@ -105,6 +111,14 @@ impl BlockEntityPart for MachinePart {
 
         write_int(&mut fields.nbt, "energy", state.energy);
         write_int(&mut fields.nbt, "progress", state.progress);
+        if config.name == "material_deconstructor"
+            && let Some(level) = crate::proc_common::level_in_place(host)
+        {
+            let lit = if state.progress > 0 { "true" } else { "false" };
+            if level.block_property(host, event.pos, "lit").is_some_and(|current| current != lit) {
+                crate::block_interact::set_property(host, level, event.pos, "lit", lit);
+            }
+        }
     }
 }
 
@@ -312,6 +326,12 @@ impl BlockEntityPart for DesalinationPart {
         let mut tanks = desal::Tanks::default();
         tanks.set_water_input(read_int(&fields.nbt, "water_input"));
         tanks.set_water_output(read_int(&fields.nbt, "water_output"));
+        let held_bottles = fields.items[desal::WATER_OUTPUT_SLOT].as_ref().map_or(0, ItemStack::count);
+        let taken = read_int(&fields.nbt, "potable_stored") - held_bottles as i32;
+        if taken > 0 {
+            tanks.remove_potable_bottles(taken as u32);
+        }
+        collect_water(host, event.pos, &mut tanks);
 
         let battery = describe(host, &fields.items[desal::BATTERY_SLOT]);
         if let Some((item, _)) = &battery {
@@ -321,35 +341,88 @@ impl BlockEntityPart for DesalinationPart {
             }
         }
 
-        let bottle = describe(host, &fields.items[desal::BOTTLE_SLOT]);
-        let water_out = describe(host, &fields.items[desal::WATER_OUTPUT_SLOT]);
-        let salt_out = describe(host, &fields.items[desal::SALT_OUTPUT_SLOT]);
-        let cartridge = describe(host, &fields.items[desal::CARTRIDGE_SLOT]);
-        fn held(entry: &Option<(String, u32)>) -> Option<desal::Held<'_>> {
-            entry.as_ref().map(|(item, count)| desal::Held { item, count: *count })
-        }
-        let max_stack = |item: &str| {
-            Identifier::parse(item)
-                .ok()
-                .and_then(|id| host.item_key(&id))
-                .and_then(|key| host.max_stack_size(key))
-                .unwrap_or(64)
-        };
-        let can = desal::has_filter_cartridge(held(&cartridge))
-            && tanks.can_process(held(&bottle), held(&water_out), held(&salt_out), max_stack);
         let water_key = Identifier::parse("sandstorm:potable_water_bottle").ok().and_then(|id| host.item_key(&id));
         let salt_key = Identifier::parse("sandstorm:mineral_salt").ok().and_then(|id| host.item_key(&id));
-
-        if state.tick(can, 1) == TickOutcome::Completed {
-            if tanks.consume_for_cycle() {
-                consume_input(&mut fields.items[desal::BOTTLE_SLOT], false);
+        let steps = 1 + u32::from(read_int(&fields.nbt, "overdrive") > 0);
+        for _ in 0..steps {
+            let bottle = describe(host, &fields.items[desal::BOTTLE_SLOT]);
+            let water_out = describe(host, &fields.items[desal::WATER_OUTPUT_SLOT]);
+            let salt_out = describe(host, &fields.items[desal::SALT_OUTPUT_SLOT]);
+            let cartridge = describe(host, &fields.items[desal::CARTRIDGE_SLOT]);
+            fn held(entry: &Option<(String, u32)>) -> Option<desal::Held<'_>> {
+                entry.as_ref().map(|(item, count)| desal::Held { item, count: *count })
             }
-            deliver_output(&mut fields.items[desal::WATER_OUTPUT_SLOT], water_key, 1);
-            deliver_output(&mut fields.items[desal::SALT_OUTPUT_SLOT], salt_key, desal::SALT_PER_CYCLE);
+            let max_stack = |item: &str| {
+                Identifier::parse(item)
+                    .ok()
+                    .and_then(|id| host.item_key(&id))
+                    .and_then(|key| host.max_stack_size(key))
+                    .unwrap_or(64)
+            };
+            let can = tanks.can_process(held(&bottle), held(&water_out), held(&salt_out), max_stack);
+            let filtered = desal::has_filter_cartridge(held(&cartridge));
+            if can && filtered && state.progress < state.max_progress {
+                state.progress += 1;
+            }
+            if state.tick(can, 1) == TickOutcome::Completed {
+                if tanks.consume_for_cycle() {
+                    consume_input(&mut fields.items[desal::BOTTLE_SLOT], false);
+                }
+                deliver_output(&mut fields.items[desal::WATER_OUTPUT_SLOT], water_key, 1);
+                deliver_output(&mut fields.items[desal::SALT_OUTPUT_SLOT], salt_key, desal::SALT_PER_CYCLE);
+                tanks.finish_cycle();
+                if filtered {
+                    wear(host, &mut fields.items[desal::CARTRIDGE_SLOT]);
+                }
+            }
         }
+        let held_bottles = fields.items[desal::WATER_OUTPUT_SLOT].as_ref().map_or(0, ItemStack::count);
+        write_int(&mut fields.nbt, "potable_stored", held_bottles as i32);
+        write_int(&mut fields.nbt, "overdrive", 0);
         write_int(&mut fields.nbt, "energy", state.energy);
         write_int(&mut fields.nbt, "progress", state.progress);
         write_int(&mut fields.nbt, "water_input", tanks.water_input());
         write_int(&mut fields.nbt, "water_output", tanks.water_output());
+    }
+}
+
+fn wear(host: &dyn Host, slot: &mut Option<ItemStack>) {
+    let Some(cartridge) = slot else { return };
+    let Some(limit) = host.max_damage(cartridge.item()) else { return };
+    match crate::desalination::wear_cartridge(cartridge.damage() as i32, limit as i32) {
+        Some(damage) => cartridge.set_damage(damage as u32),
+        None => *slot = None,
+    }
+}
+
+fn collect_water(host: &mut dyn ServerHost, pos: [i32; 3], tanks: &mut crate::desalination::Tanks) {
+    use crate::desalination as desal;
+    let Some(level) = crate::proc_common::level_in_place(host) else { return };
+    let now = level.game_time(host).unwrap_or(0).max(0) as u64;
+    let above = [pos[0], pos[1] + 1, pos[2]];
+    let block = |host: &dyn ServerHost, at: [i32; 3]| {
+        level.block(host, at).map(|key| key.id(host)).unwrap_or_default()
+    };
+    if tanks.can_collect_source(now) && block(host, above) == "minecraft:water" {
+        if level.block_property(host, above, "level").is_some_and(|value| value == "0")
+            && let Some(air) = host.block_state_id("minecraft:air")
+        {
+            let _ = level.set_block(host, above, air, mod_api::BlockUpdateFlags::NEIGHBORS | mod_api::BlockUpdateFlags::CLIENTS);
+        }
+        tanks.add_water_input(desal::SOURCE_WATER_GAIN);
+    }
+    if tanks.can_collect_dripstone(now) {
+        for height in 1..=5 {
+            let at = [pos[0], pos[1] + height, pos[2]];
+            let id = block(host, at);
+            if id == "minecraft:pointed_dripstone" {
+                if level.block_property(host, at, "vertical_direction").is_some_and(|value| value == "down") {
+                    tanks.add_water_input(desal::DRIPSTONE_WATER_GAIN);
+                    break;
+                }
+            } else if id != "minecraft:air" {
+                break;
+            }
+        }
     }
 }

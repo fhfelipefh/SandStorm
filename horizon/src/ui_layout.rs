@@ -1,6 +1,8 @@
 use mod_api::{Screen, ScreenSlot};
 
+pub const MACHINE4: &str = "sandstorm:machine4";
 pub const MACHINE5: &str = "sandstorm:machine5";
+pub const MACHINE6: &str = "sandstorm:machine6";
 pub const MACHINE9: &str = "sandstorm:machine9";
 pub const MACHINE18: &str = "sandstorm:machine18";
 pub const CONSOLE: &str = "sandstorm:console";

@@ -170,9 +170,9 @@ use mod_api::{self, ChunkLoadEvent, DataPackFilesEvent, Hooks, RegistrationConte
 use runtime::{ChemicalRefineryPart, DesalinationPart, HydroponicPart, MachineConfig, MachinePart};
 
 const MACHINES: &[MachineConfig] = &[
-    MachineConfig { name: "printer_3d", max_progress: 100, input0: 0, input1: Some(1), output: 2, battery: 3 },
-    MachineConfig { name: "nanite_fabricator", max_progress: 120, input0: 0, input1: Some(1), output: 2, battery: 3 },
-    MachineConfig { name: "material_deconstructor", max_progress: 50, input0: 0, input1: None, output: 1, battery: 2 },
+    MachineConfig { name: "printer_3d", max_progress: 100, input0: 0, input1: Some(1), output: 2, battery: 3, energy_cost: 10 },
+    MachineConfig { name: "nanite_fabricator", max_progress: 120, input0: 0, input1: Some(1), output: 2, battery: 3, energy_cost: 10 },
+    MachineConfig { name: "material_deconstructor", max_progress: 50, input0: 0, input1: None, output: 1, battery: 2, energy_cost: 20 },
 ];
 
 mod sys_clone;
@@ -213,6 +213,10 @@ mod gap2_rappel;
 mod gap2_recall;
 mod gap2_survival;
 mod gap2_world;
+mod gap3_common;
+mod gap3_cyber;
+mod gap3_grid;
+mod gap3_weapons;
 mod selftest_content;
 mod selftest_core;
 mod selftest_machines;
@@ -355,6 +359,9 @@ impl Hooks for SandStorm {
         entity_hooks::register(r);
         more_hooks::register(r);
         gap_defense::register(r);
+        gap3_cyber::register(r);
+        gap3_grid::register(r);
+        gap3_weapons::register(r);
         gap_terraformer::register(r);
         gap_furnace::register(r);
         gap2_devices::register(r);
@@ -385,6 +392,7 @@ impl Hooks for SandStorm {
         event_fauna::reset();
         event_emp::reset();
         gap_zones::reset();
+        gap3_weapons::reset();
         gap_commands::reset();
         gap2_cyborg::reset();
         gap2_overlay::reset();
