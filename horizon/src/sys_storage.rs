@@ -96,6 +96,18 @@ fn write_stored(host: &dyn ServerHost, cartridge: &mut ItemStack, entries: &[(It
     cartridge.apply_components(&patch).is_ok()
 }
 
+pub fn filled_cartridge(host: &dyn ServerHost, id: &str, entries: &[(&str, i64)]) -> Option<ItemStack> {
+    let mut cartridge = util::stack_of(host, id, 1)?;
+    let stored: Vec<(ItemStack, i64)> = entries
+        .iter()
+        .filter_map(|(item, count)| Some((util::stack_of(host, item, 1)?, *count)))
+        .collect();
+    if !stored.is_empty() && !write_stored(host, &mut cartridge, &stored) {
+        return None;
+    }
+    Some(cartridge)
+}
+
 #[derive(Default)]
 struct Cluster {
     controller: Option<[i32; 3]>,

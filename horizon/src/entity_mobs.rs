@@ -228,6 +228,9 @@ fn tick(host: &mut dyn ServerHost, species: Species, entity: EntityRef) {
         if species.is_mount() {
             entity_mounts::tick(host, &actor, &mut memory);
         }
+        if species == Species::RappelHarness {
+            crate::gap2_rappel::harness_tick(host, &actor, &mut memory);
+        }
         if species == Species::CyberHound {
             follow_owner(host, &actor, &memory, 8.0, 1.15);
         }

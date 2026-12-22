@@ -433,7 +433,7 @@ CONSTRUCTOR_ITEM_TRAITS = {
     "atmospheric_analyzer": (None, "rare"),
 }
 
-SINGLE_STACK_ITEMS = {"vibro_crysknife", "energized_vibro_blade", "anomaly_radar", "atmospheric_analyzer", "sand_depth_probe"}
+SINGLE_STACK_ITEMS = {"vibro_crysknife", "energized_vibro_blade", "anomaly_radar", "atmospheric_analyzer", "sand_depth_probe", "portable_energy_pack"}
 
 
 def refine_item(name, decl):
@@ -521,6 +521,8 @@ MENUS = {
     "machine9": {"slots": 9, "data_slots": 16},
     "machine18": {"slots": 18, "data_slots": 16},
     "console": {"slots": 1},
+    "ui2_radar": {"slots": 1},
+    "ui2_cyborg": {"slots": 1},
 }
 
 
@@ -601,6 +603,16 @@ def sync_resources():
                 shutil.copy2(child, target)
     write_json(data_dst / NS / "tags" / "block" / "pipe_connectors.json", {"replace": False, "values": PIPE_CONNECTORS})
     patch_world_presets()
+    merge_horizon_lang()
+
+
+def merge_horizon_lang():
+    extra = json.loads((ROOT / "tools" / "ui2_lang.json").read_text(encoding="utf-8"))
+    for locale, entries in extra.items():
+        path = HZ / "assets" / NS / "lang" / f"{locale}.json"
+        table = json.loads(path.read_text(encoding="utf-8"))
+        table.update(entries)
+        write_json(path, table)
 
 
 def patch_world_presets():

@@ -64,7 +64,11 @@ pub fn place<'a>(host: &mut dyn ServerHost, cells: impl Iterator<Item = (&'a [i3
         }
     }
     if !runs.is_empty() {
+        let edited: Vec<[i32; 3]> = runs.iter().map(|run| [run.x, run.y, run.z]).collect();
         let _ = host.edit_blocks("minecraft:overworld", &BlockEdit { palette, filters: Vec::new(), runs });
+        if let Some(level) = host.level("minecraft:overworld") {
+            crate::gap2_world::settle(host, level, &edited);
+        }
     }
 }
 
@@ -94,7 +98,14 @@ pub fn place_columns(host: &mut dyn ServerHost, columns: &[crate::colossal_castl
         }
     }
     if !runs.is_empty() {
+        let edited: Vec<[i32; 3]> = runs
+            .iter()
+            .flat_map(|run| [[run.x, run.y, run.z], [run.x, run.y + run.height as i32 - 1, run.z]])
+            .collect();
         let _ = host.edit_blocks("minecraft:overworld", &BlockEdit { palette, filters, runs });
+        if let Some(level) = host.level("minecraft:overworld") {
+            crate::gap2_world::settle(host, level, &edited);
+        }
     }
 }
 

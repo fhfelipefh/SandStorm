@@ -1,3 +1,4 @@
+use crate::ui2_canvas::{tr, trf};
 use crate::ui_layout::{self as layout, Bars, CONSTRUCTOR, ENERGY_BAR, PROGRESS_BAR};
 use crate::{chemical_refinery, desalination, energy_machines as rules, geothermal, hydroponic, thermal_generator};
 use mod_api::{
@@ -9,7 +10,7 @@ use std::sync::Mutex;
 const CORE: &str = "morphing_matrix_core";
 const BUTTON: [f32; 4] = [8.0, 58.0, 90.0, 14.0];
 const CORE_BUTTON: [f32; 4] = [72.0, 18.0, 96.0, 14.0];
-const PHASES: [&str; 4] = ["Solid", "Liquefying", "Liquid", "Solidifying"];
+const PHASES: [&str; 4] = ["solid", "liquefying", "liquid", "solidifying"];
 
 static PENDING: Mutex<Vec<([i32; 3], u128)>> = Mutex::new(Vec::new());
 
@@ -89,8 +90,8 @@ fn values(kind: Bars, data: &[i32]) -> [i64; 4] {
 
 fn button(name: &str) -> Option<([f32; 4], &'static str)> {
     match name {
-        CONSTRUCTOR => Some((BUTTON, "Next blueprint")),
-        CORE => Some((CORE_BUTTON, "Save blueprint")),
+        CONSTRUCTOR => Some((BUTTON, "gui.sandstorm.hz.constructor.next")),
+        CORE => Some((CORE_BUTTON, "gui.sandstorm.hz.morphing.save")),
         _ => None,
     }
 }
@@ -138,7 +139,7 @@ impl BlockEntityPart for ScreenPart {
         }
     }
 
-    fn screen_draw(&self, _: &dyn ClientHost, event: &mut ScreenDrawEvent<'_>) {
+    fn screen_draw(&self, host: &dyn ClientHost, event: &mut ScreenDrawEvent<'_>) {
         if !self.owns(event.block) {
             return;
         }
@@ -160,13 +161,17 @@ impl BlockEntityPart for ScreenPart {
         let value = |index: usize| event.data.get(index).copied().unwrap_or(0);
         let lines = match self.name {
             CONSTRUCTOR => vec![
-                format!("Blueprint {}/4: {}/{}", value(0) + 1, value(1), value(2)),
+                trf(host, "gui.sandstorm.hz.constructor.blueprint", &[
+                    (value(0) + 1).to_string(),
+                    value(1).to_string(),
+                    value(2).to_string(),
+                ]),
                 format!("FE {}", layout::join(event.data, 3)),
             ],
             CORE => vec![
-                PHASES[value(0).clamp(0, 3) as usize].to_owned(),
-                format!("Saved {} blocks", value(1)),
-                format!("Reserve {}", value(2)),
+                tr(host, &format!("gui.sandstorm.hz.morphing.{}", PHASES[value(0).clamp(0, 3) as usize])),
+                trf(host, "gui.sandstorm.hz.morphing.saved", &[value(1).to_string()]),
+                trf(host, "gui.sandstorm.hz.morphing.reserve", &[value(2).to_string()]),
             ],
             _ => Vec::new(),
         };
@@ -177,20 +182,22 @@ impl BlockEntityPart for ScreenPart {
         }
         if let Some(([left, top, width, height], label)) = button(self.name) {
             event.draw.fill([x + left, y + top, width, height], 0xFF30_3840);
-            event.draw.text(label, [x + left + 4.0, y + top + 3.0], 0xFFFF_FFFF, false);
+            event.draw.text(&tr(host, label), [x + left + 4.0, y + top + 3.0], 0xFFFF_FFFF, false);
         }
     }
 
-    fn screen_tooltip(&self, _: &dyn ClientHost, event: &mut ScreenTooltipEvent<'_>) {
+    fn screen_tooltip(&self, host: &dyn ClientHost, event: &mut ScreenTooltipEvent<'_>) {
         let kind = layout::bars(self.name);
         if !self.owns(event.block) || kind == Bars::None {
             return;
         }
         let [energy, capacity, progress, total] = values(kind, event.data);
         if layout::contains(ENERGY_BAR, event.at) {
-            event.lines.push(format!("Energy: {energy} / {capacity} FE"));
+            let args = [energy.to_string(), capacity.to_string()];
+            event.lines.push(trf(host, "gui.sandstorm.hz.machine.energy", &args));
         } else if total > 0 && layout::contains(PROGRESS_BAR, event.at) {
-            event.lines.push(format!("Progress: {}%", progress.clamp(0, total) * 100 / total));
+            let percent = progress.clamp(0, total) * 100 / total;
+            event.lines.push(trf(host, "gui.sandstorm.hz.machine.progress", &[percent.to_string()]));
         }
     }
 

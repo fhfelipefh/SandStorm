@@ -130,7 +130,7 @@ pub fn deploy_rope(level: LevelRef, anchor: [i32; 3], glowing: bool) {
     jobs.push(Rope { level, anchor, depth: 0, glowing, retracting: false, ticks: 0 });
 }
 
-fn find_anchor(host: &dyn ServerHost, level: LevelRef, mut pos: [i32; 3]) -> Option<[i32; 3]> {
+pub fn find_anchor(host: &dyn ServerHost, level: LevelRef, mut pos: [i32; 3]) -> Option<[i32; 3]> {
     for _ in 0..=MAX_ROPE + 1 {
         let id = block_at(host, level, pos);
         if ANCHORS.contains(&id.as_str()) {
@@ -190,10 +190,12 @@ impl FixturePart {
                 }
             }
             Fixture::Anchor | Fixture::Rope => {
-                if player.entity().is_shift_key_down(host) != Some(true) {
-                    return None;
+                if player.entity().is_shift_key_down(host) == Some(true) {
+                    retract(host, level, pos);
+                } else {
+                    let anchor = find_anchor(host, level, pos)?;
+                    crate::gap2_rappel::attach(host, player, level, anchor);
                 }
-                retract(host, level, pos);
             }
             Fixture::Aquifer => return None,
         }

@@ -75,7 +75,7 @@ pub fn reset() {
     common::lock(&SELECTIONS).clear();
 }
 
-fn selection(player: u128) -> Selection {
+pub fn selection(player: u128) -> Selection {
     common::lock(&SELECTIONS).get(&player).copied().unwrap_or_default()
 }
 
@@ -174,6 +174,7 @@ impl ItemPart for UplinkPart {
                 }
             }
             click_sound(host, player, level, "block.note_block.bell", 1.6);
+            crate::gap2_world::move_ordered(host, event.player, event.pos);
             let count = i32::try_from(cyborgs.len()).unwrap_or(i32::MAX);
             say(host, player, "telemetry.sandstorm.uplink_move_command", numbers(&[count, x, y, z]));
             return Some(InteractionResult::Success);

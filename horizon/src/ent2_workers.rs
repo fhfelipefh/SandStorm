@@ -82,11 +82,11 @@ pub fn zone(memory: &Memory) -> Option<([i32; 3], [i32; 3])> {
     Some((corner("zone_a"), corner("zone_b")))
 }
 
-fn bag(host: &dyn ServerHost, memory: &Memory) -> Vec<ItemStack> {
+pub fn bag(host: &dyn ServerHost, memory: &Memory) -> Vec<ItemStack> {
     util::compounds(&memory.values, "bag").filter_map(|tag| ItemStack::from_nbt(host, tag)).collect()
 }
 
-fn keep_bag(host: &dyn ServerHost, memory: &mut Memory, stacks: &[ItemStack]) {
+pub fn keep_bag(host: &dyn ServerHost, memory: &mut Memory, stacks: &[ItemStack]) {
     let entries: Vec<Compound> = stacks.iter().filter_map(|stack| stack.to_nbt(host)).collect();
     memory.values.insert("bag".into(), Tag::List(entries.into_iter().map(Tag::Compound).collect()));
 }
@@ -201,6 +201,7 @@ fn return_to_dock(host: &mut dyn ServerHost, actor: &Actor, memory: &mut Memory)
         return;
     }
     actor.mob.stop(host);
+    crate::gap2_cyborg::dock_service(memory);
     let energy = (memory.int("energy") + 500).min(max_energy(memory.int("upgrades")));
     memory.set("energy", energy);
     if let Some(living) = host.living(actor.entity) {
@@ -214,6 +215,10 @@ fn return_to_dock(host: &mut dyn ServerHost, actor: &Actor, memory: &mut Memory)
 
 fn reserve(pos: [i32; 3], id: u32) -> bool {
     *RESERVED.lock().unwrap_or_else(PoisonError::into_inner).entry(pos).or_insert(id) == id
+}
+
+pub fn release_all() {
+    RESERVED.lock().unwrap_or_else(PoisonError::into_inner).clear();
 }
 
 pub fn release(id: u32) {
@@ -453,7 +458,13 @@ fn cyborg(host: &mut dyn ServerHost, actor: &Actor, memory: &mut Memory) {
     if memory.int("tick") % 60 == 0 {
         memory.set("energy", energy - 1);
     }
-    let routine = memory.int("routine");
+    crate::gap2_cyborg::ensure_vitals(memory);
+    crate::gap2_cyborg::alert(host, actor, memory);
+    let routine = match crate::gap2_cyborg::order() {
+        crate::gap2_cyborg::ORDER_RETURN => 3,
+        crate::gap2_cyborg::ORDER_STANDBY => 4,
+        _ => memory.int("routine"),
+    };
     memory.set_flag("working", routine == 0);
     match routine {
         0 if energy < 4000 => return_to_dock(host, actor, memory),
@@ -518,13 +529,7 @@ fn builder_drone(host: &mut dyn ServerHost, actor: &Actor, memory: &mut Memory) 
     memory.set_flag("welding", true);
     if memory.int("tick") % 3 == 0 {
         particles(host, actor.level, "minecraft:electric_spark", above(target, 0.5), Vec3::new(0.2, 0.05, 0.2), 0.02, 2);
-        let line = target.subtract(above(actor.pos, 0.2));
-        for step in 1..8 {
-            let point = above(actor.pos, 0.2);
-            let share = f64::from(step) / 8.0;
-            let at = Vec3::new(point.x + line.x * share, point.y + line.y * share, point.z + line.z * share);
-            particles(host, actor.level, "minecraft:flame", at, Vec3::ZERO, 0.0, 1);
-        }
+        crate::gap2_world::show_welding(host, actor.level, actor.entity.id(), array(above(actor.pos, 0.2)), array(target));
     }
     for other in living_in(host, actor.level, around(target, 0.75, 1.0, 0.75), actor.entity) {
         hurt(host, other.entity, "minecraft:in_fire", 0.8, None);
@@ -624,24 +629,13 @@ fn use_cyborg(host: &mut dyn ServerHost, entity: EntityRef, player: PlayerRef, h
         return false;
     }
     let owner = memory.uuid("owner");
-    if owner.is_some_and(|owner| owner != player.uuid()) {
+    if owner.is_some_and(|owner| owner != player.uuid()) && !sneaking {
         return false;
     }
-    memory.set_uuid("owner", player.uuid());
-    if sneaking {
-        for stack in bag(host, memory) {
-            let _ = player.give_stack(host, stack);
-        }
-        keep_bag(host, memory, &[]);
-        chime(host, entity, "minecraft:item.bundle.remove_one");
-    } else {
-        let routine = (memory.int("routine") + 1).rem_euclid(5);
-        memory.set("routine", routine);
-        let name = Text::translate(format!("routine.sandstorm.{}", ROUTINES[routine as usize]), Vec::new());
-        let energy = memory.int("energy") * 100 / max_energy(memory.int("upgrades"));
-        say(host, player, "%s | %s%%", vec![name, Text::literal(energy.to_string())]);
-        chime(host, entity, "minecraft:block.note_block.pling");
+    if owner.is_none() {
+        memory.set_uuid("owner", player.uuid());
     }
+    crate::ui2_cyborg::open(host, player, entity);
     true
 }
 

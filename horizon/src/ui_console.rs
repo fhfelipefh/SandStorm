@@ -1,5 +1,6 @@
 use crate::sys_quest::{QUESTS, Quest, Status};
 use crate::sys_util as util;
+use crate::ui2_canvas::trf;
 use crate::ui_layout::{self as layout, CONSOLE, contains, wrap};
 use mod_api::{
     BlocklessMenuStillValidEvent, ClientHost, Identifier, LoopContext, MenuButtonClickEvent, MenuPart, MenuReplace,
@@ -267,7 +268,8 @@ fn draw_pages(event: &mut MenuScreenDrawEvent<'_>, page: usize, count: usize) {
 fn draw_datapad(host: &dyn ClientHost, event: &mut MenuScreenDrawEvent<'_>, chapter: u8, page: usize, statuses: &str) {
     for index in 0..CHAPTERS {
         let color = if index + 1 == chapter { 0xFF8A_5A20 } else { BUTTON };
-        draw_button(event, tab(index), &format!("Ch{}", index + 1), color);
+        let name = trf(host, "gui.sandstorm.hz.datapad.chapter", &[(index + 1).to_string()]);
+        draw_button(event, tab(index), &name, color);
     }
     let quests = chapter_quests(chapter);
     for (line, (index, quest)) in quests.iter().skip(page * ROWS).take(ROWS).enumerate() {
@@ -284,9 +286,9 @@ fn draw_datapad(host: &dyn ClientHost, event: &mut MenuScreenDrawEvent<'_>, chap
         let title = clipped(event, &translated(host, &quest.title_key()), 190.0);
         event.draw.text(&title, [x + left + 3.0, y + top + 2.0], WHITE, false);
         match status {
-            'R' => draw_button(event, claim_button(line), "Claim", 0xFF1E_8E3E),
-            'C' => event.draw.text("done", [x + 214.0, y + top + 2.0], WHITE, false),
-            'L' => event.draw.text("locked", [x + 210.0, y + top + 2.0], WHITE, false),
+            'R' => draw_button(event, claim_button(line), &translated(host, "gui.sandstorm.hz.datapad.claim"), 0xFF1E_8E3E),
+            'C' => event.draw.text(&translated(host, "gui.sandstorm.hz.datapad.done"), [x + 214.0, y + top + 2.0], WHITE, false),
+            'L' => event.draw.text(&translated(host, "gui.sandstorm.hz.datapad.locked"), [x + 210.0, y + top + 2.0], WHITE, false),
             _ => {}
         }
     }
@@ -310,29 +312,31 @@ fn draw_view(host: &dyn ClientHost, event: &mut MenuScreenDrawEvent<'_>, view: &
                 let text = short_count(*count);
                 event.draw.text_scaled(&text, [x + left + 1.0, y + top + 11.0], WHITE, true, 0.5);
             }
-            draw_line(event, [8.0, 118.0], &format!("Stored types: {total}"));
-            draw_line(event, [8.0, 130.0], "Click an item to withdraw a stack");
+            draw_line(event, [8.0, 118.0], &trf(host, "gui.sandstorm.hz.terminal.types", &[total.to_string()]));
+            draw_line(event, [8.0, 130.0], &translated(host, "gui.sandstorm.hz.terminal.hint"));
             draw_pages(event, *page, pages(*total, PAGE));
         }
         View::Pod { energy, nutrients, ready } => {
-            draw_line(event, [8.0, 24.0], &format!("Energy: {energy} FE"));
+            draw_line(event, [8.0, 24.0], &trf(host, "gui.sandstorm.hz.pod.energy", &[energy.to_string()]));
             draw_meter(event, 35.0, i64::from(*energy), i64::from(crate::sys_clone::MAX_ENERGY), 0xFFE0_8A1E);
-            draw_line(event, [8.0, 46.0], &format!("Nutrients: {nutrients}/100"));
+            draw_line(event, [8.0, 46.0], &trf(host, "gui.sandstorm.hz.pod.nutrients", &[nutrients.to_string()]));
             draw_meter(event, 57.0, i64::from(*nutrients), 100, 0xFF3F_BF5F);
-            draw_line(event, [8.0, 70.0], if *ready { "Clone ready" } else { "No clone in this pod" });
-            draw_button(event, LEFT, "Grow clone", BUTTON);
-            draw_button(event, RIGHT, "Transfer mind", BUTTON);
+            let state = if *ready { "gui.sandstorm.hz.pod.ready" } else { "gui.sandstorm.hz.pod.empty" };
+            draw_line(event, [8.0, 70.0], &translated(host, state));
+            draw_button(event, LEFT, &translated(host, "gui.sandstorm.hz.pod.grow"), BUTTON);
+            draw_button(event, RIGHT, &translated(host, "gui.sandstorm.hz.pod.transfer"), BUTTON);
         }
         View::Station { count, online, energy } => {
-            draw_line(event, [8.0, 24.0], &format!("Satellites in orbit: {count}"));
+            draw_line(event, [8.0, 24.0], &trf(host, "gui.sandstorm.hz.station.satellites", &[count.to_string()]));
             for (line, text) in wrap(online, 40).iter().take(3).enumerate() {
                 draw_line(event, [8.0, 36.0 + line as f32 * 10.0], text);
             }
             let max = crate::sys_satellite::STATION_PLANT.capacity;
-            draw_line(event, [8.0, 68.0], &format!("Station: {energy} / {max} FE"));
+            let args = [energy.to_string(), max.to_string()];
+            draw_line(event, [8.0, 68.0], &trf(host, "gui.sandstorm.hz.station.energy", &args));
             draw_meter(event, 79.0, *energy, max, 0xFFE0_8A1E);
-            draw_button(event, LEFT, "Kinetic strike", 0xFF8E_2A1E);
-            draw_button(event, RIGHT, "Refresh", BUTTON);
+            draw_button(event, LEFT, &translated(host, "gui.sandstorm.hz.station.strike"), 0xFF8E_2A1E);
+            draw_button(event, RIGHT, &translated(host, "gui.sandstorm.hz.station.refresh"), BUTTON);
         }
     }
 }
@@ -340,7 +344,8 @@ fn draw_view(host: &dyn ClientHost, event: &mut MenuScreenDrawEvent<'_>, view: &
 fn quest_tooltip(host: &dyn ClientHost, quest: &Quest) -> Vec<String> {
     let mut lines = wrap(&translated(host, &quest.title_key()), 50);
     lines.extend(wrap(&translated(host, &quest.task_key()), 50));
-    lines.extend(wrap(&format!("Reward: {} x {}", quest.count, item_label(host, quest.reward)), 50));
+    let args = [quest.count.to_string(), item_label(host, quest.reward)];
+    lines.extend(wrap(&trf(host, "gui.sandstorm.hz.datapad.reward", &args), 50));
     lines
 }
 
@@ -358,7 +363,9 @@ fn tooltip(host: &dyn ClientHost, view: &View, at: [f32; 2]) -> Vec<String> {
             .iter()
             .enumerate()
             .find(|(index, _)| contains(cell(*index), at))
-            .map(|(_, (item, count))| vec![item_label(host, item), format!("Stored: {count}")])
+            .map(|(_, (item, count))| {
+                vec![item_label(host, item), trf(host, "gui.sandstorm.hz.terminal.stored", &[count.to_string()])]
+            })
             .unwrap_or_default(),
         _ => Vec::new(),
     }

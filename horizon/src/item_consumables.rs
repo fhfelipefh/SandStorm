@@ -262,6 +262,26 @@ fn find_stim(host: &dyn ServerHost, player: PlayerRef, living: LivingRef) -> Opt
     (choice < stims.len()).then(|| stims.swap_remove(choice))
 }
 
+pub fn injector_readout(host: &dyn ServerHost, player: PlayerRef) -> Option<(Option<usize>, u32)> {
+    let living = host.living(player.entity())?;
+    let holds = [Hand::Main, Hand::Off].into_iter().any(|hand| {
+        living.hand_item(host, hand).is_some_and(|stack| fx::item_id(host, &stack) == "sandstorm:hypo_injector")
+    });
+    if !holds {
+        return None;
+    }
+    let total = player
+        .inventory_slots(host)
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|(_, stack)| lookup(&fx::item_id(host, stack)).is_some_and(|entry| is_stim(entry.extra)))
+        .map(|(_, stack)| stack.count())
+        .sum();
+    let chosen = find_stim(host, player, living)
+        .and_then(|stim| CONSUMABLES.iter().position(|entry| entry.item == stim.entry.item));
+    Some((chosen, total))
+}
+
 pub struct InjectorPart;
 
 #[mod_api::horizon_part]

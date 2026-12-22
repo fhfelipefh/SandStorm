@@ -290,6 +290,7 @@ fn player_tick(host: &mut dyn ServerHost, player: PlayerRef, tick: u64) {
     if around.salt_room && tick % 10 == 0 {
         suit.energy_storage().receive_energy(1);
     }
+    crate::gap2_survival::suit_step(host, level, player, &mut suit, sunlight && !underground, solar, tick);
     chips(host, level, player, at, tick, &mut suit);
     let energy = suit.energy_storage().stored_energy();
     let capacity = suit.energy_storage().capacity();

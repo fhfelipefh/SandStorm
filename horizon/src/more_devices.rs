@@ -174,6 +174,7 @@ fn scan_radar(host: &mut dyn ServerHost, user: &User) {
     let closest =
         radar::find_closest_anomaly(center[0], center[1], center[2], Some(&found), f64::from(RADAR_RADIUS));
     let storm = crate::event_weather::is_active() && crate::event_weather::intensity() >= 0.70;
+    crate::ui2_radar::open(host, user.player.uuid(), center, storm, &found);
     if storm {
         overlay(host, user.player, "telemetry.sandstorm.radar_interference", Vec::new());
         player_sound(host, level, user.at, "block.redstone_torch.burnout", 0.9, 0.6);

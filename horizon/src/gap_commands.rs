@@ -28,6 +28,7 @@ const ALIASES: [(&str, usize); 8] = [
     ("desert_tech_pyramid", 3),
     ("pyramid", 3),
 ];
+const VAULTS: [&str; 3] = ["armored_vault", "vault", "cofre"];
 const BUILD_PREFIXES: [&str; 4] =
     ["sandstorm build", "sandstorm build structure", "sandstorm_build", "sandstorm_build_structure"];
 const INSTANT: [&str; 4] =
@@ -37,11 +38,15 @@ const INSTANT: [&str; 4] =
 pub enum Target {
     Facility(builders::Facility),
     Blueprint(usize),
+    Vault,
 }
 
 pub fn build_target(name: &str) -> Option<Target> {
     if let Some((facility, ..)) = FACILITIES.iter().find(|(_, names, _)| names.contains(&name)) {
         return Some(Target::Facility(*facility));
+    }
+    if VAULTS.contains(&name) {
+        return Some(Target::Vault);
     }
     ALIASES.iter().find(|(alias, _)| *alias == name).map(|(_, index)| Target::Blueprint(*index))
 }
@@ -67,7 +72,8 @@ fn build_usages() -> Vec<String> {
     let names = FACILITIES
         .iter()
         .flat_map(|(_, names, _)| names.iter().copied())
-        .chain(ALIASES.iter().map(|(alias, _)| *alias));
+        .chain(ALIASES.iter().map(|(alias, _)| *alias))
+        .chain(VAULTS);
     let mut usages: Vec<String> = names
         .flat_map(|name| BUILD_PREFIXES.iter().map(move |prefix| format!("{prefix} {name}")))
         .collect();
@@ -96,6 +102,16 @@ pub fn commands() -> Vec<Command> {
         "sandstorm morphing castle",
         "sandstorm clear_area [radius:integer]",
         "sandstorm_clear [radius:integer]",
+        "sandstorm debug setup <facility:word>",
+        "sandstorm_debug setup <facility:word>",
+        "sandstorm debug structure <facility:word>",
+        "sandstorm_debug structure <facility:word>",
+        "sandstorm debug swarm status",
+        "sandstorm_debug swarm status",
+        "sandstorm debug swarm reset",
+        "sandstorm_debug swarm reset",
+        "sandstorm debug swarm order <order:integer>",
+        "sandstorm_debug swarm order <order:integer>",
         "sandstorm debug list",
         "sandstorm_debug list",
         "sandstorm debug phase <phase:word>",
@@ -156,6 +172,11 @@ fn build(host: &mut dyn ServerHost, command: &CommandInvocation, target: Target)
     };
     let placed = match target {
         Target::Facility(facility) => builders::build(host, level, origin, facility),
+        Target::Vault => {
+            let mut plan = crate::gap2_facilities::Plan::default();
+            crate::gap2_facilities::vault(&mut plan);
+            crate::gap2_facilities::build(host, level, origin, command.player(), &plan)
+        }
         Target::Blueprint(index) => {
             set_block(host, level, origin, CONSTRUCTOR);
             match crate::sys_megastructure::finish(host, level, origin, Some(index % BLUEPRINTS.len())) {
@@ -456,11 +477,62 @@ fn megazords(host: &mut dyn ServerHost, source: &CommandSource, command: &Comman
     say(host, "§a[SandStorm] Coleção de Megazords gerada: Standard, Aero, Abissal e Apex.".to_owned());
 }
 
+fn setup(host: &mut dyn ServerHost, source: &CommandSource, command: &CommandInvocation) {
+    let name = word(command, "facility").unwrap_or_default().to_ascii_lowercase();
+    let Some(level) = level_of(host, command) else { return };
+    let origin = block_pos(command.position);
+    if matches!(name.as_str(), "colossal_castle" | "castle" | "castelo") {
+        let mut rewritten = command.clone();
+        rewritten.literals = ["sandstorm", "build", "colossal_castle"].map(str::to_owned).to_vec();
+        if !crate::struct_commands::run(host, &rewritten) {
+            fail(host, "§c[SandStorm] Falha ao gerar o castelo.");
+        }
+        return;
+    }
+    let Some((plan, message)) = crate::gap2_facilities::facility(&name) else {
+        let options = crate::gap2_facilities::FACILITIES.join(", ");
+        fail(host, &format!("§c[SandStorm] Instalação desconhecida. Opções: {options}"));
+        return;
+    };
+    crate::gap2_facilities::build(host, level, origin, player_of(source, command), &plan);
+    say(host, format!("§a[SandStorm] {message}"));
+}
+
+fn swarm(host: &mut dyn ServerHost, command: &CommandInvocation, action: &str) {
+    match action {
+        "status" => {
+            let order = crate::gap2_cyborg::order();
+            let name = crate::gap2_cyborg::order_name(order);
+            say(host, format!("§6[SandStorm Swarm]§r Ordem Ativa: §b{order} ({name})§r | Mutex Ativo: §eOperacional"));
+        }
+        "reset" => {
+            crate::ent2_workers::release_all();
+            say(host, "§a[SandStorm Swarm] Todas as travas de Voxel Mutex e reservas espaciais foram liberadas!".to_owned());
+        }
+        _ => {
+            let order = match command.argument("order") {
+                Some(CommandArgumentValue::Integer(value)) => i64::from(*value),
+                _ => -1,
+            };
+            if !(0..=4).contains(&order) {
+                fail(host, "§c[SandStorm Swarm] Use uma ordem de 0 a 4.");
+                return;
+            }
+            let order = order as i32;
+            crate::gap2_cyborg::set_order(order);
+            let name = crate::gap2_cyborg::order_name(order);
+            say(host, format!("§6[SandStorm Swarm]§r Nova diretriz tática global transmitida: §b{order} ({name})§r!"));
+        }
+    }
+}
+
 fn list(host: &mut dyn ServerHost) {
     for line in [
         "§6=== SandStorm Debug Suite ===",
         "§b/sandstorm debug phase <1..33|all>",
         "§b/sandstorm debug spawn|robot <entidade>",
+        "§b/sandstorm debug setup|structure <instalação>",
+        "§b/sandstorm debug swarm status|reset|order <0..4>",
         "§b/sandstorm debug suit refill|drain",
         "§b/sandstorm debug weather start|stop",
         "§b/sandstorm debug seismic",
@@ -590,6 +662,8 @@ pub fn run(host: &mut dyn ServerHost, source: &CommandSource, command: &CommandI
     match debug {
         ["list"] => list(host),
         ["phase"] => phase(host, source, command),
+        ["setup" | "structure"] => setup(host, source, command),
+        ["swarm", action] => swarm(host, command, action),
         ["robot"] | ["spawn"] => robot(host, command),
         ["golem"] => golem(host, source, command),
         ["megazord_collection"] => megazords(host, source, command),

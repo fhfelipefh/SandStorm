@@ -60,6 +60,10 @@ const PROJECTILES: [&str; 22] = [
     "minecraft:potion", "minecraft:evoker_fangs",
 ];
 
+pub fn is_projectile(id: &str) -> bool {
+    PROJECTILES.contains(&id)
+}
+
 pub fn is_salt(id: &str) -> bool {
     matches!(
         id,
@@ -74,7 +78,7 @@ pub fn recharge_step(stored: i64, capacity: i64, charge: i64) -> i64 {
     absorb_broadcast(stored, capacity, charge.max(0), MACHINE_WPT_FACTOR, i64::MAX).max(stored).min(capacity)
 }
 
-fn recharge(host: &mut dyn ServerHost, level: LevelRef, pos: [i32; 3], stored: i32, capacity: i32) -> i32 {
+pub fn recharge(host: &mut dyn ServerHost, level: LevelRef, pos: [i32; 3], stored: i32, capacity: i32) -> i32 {
     if stored >= capacity {
         return stored;
     }
@@ -270,20 +274,6 @@ impl Machine for KineticShield {
         Some(slot == 0 && self.fuels.contains(item))
     }
 
-    fn hud(&self, data: &[i32]) -> Vec<String> {
-        let value = |index: usize| data.get(index).copied().unwrap_or(0);
-        vec![
-            format!("FE {}", value(0)),
-            format!("Escudo {}", if value(1) != 0 { "ativo" } else { "parado" }),
-            format!("Raio {}", zones::SHIELD_RADIUS),
-            format!("Desvios {}", value(2)),
-        ]
-    }
-
-    fn buttons(&self) -> &'static [&'static str] {
-        &["Ligar/Desligar"]
-    }
-
     fn press(&self, _: usize, fields: &mut Fields) {
         let off = read_int(&fields.nbt, "disabled") == 0;
         write_int(&mut fields.nbt, "disabled", i32::from(off));
@@ -315,7 +305,19 @@ impl Machine for KineticShield {
         }
         write_int(&mut fields.nbt, ENERGY, energy);
         write_int(&mut fields.nbt, "totalDeflections", deflections);
-        fields.data = vec![energy, i32::from(active), deflections];
+        let stored = crate::ui_layout::split(i64::from(energy));
+        let deflected = crate::ui_layout::split(i64::from(deflections));
+        let enabled = read_int(&fields.nbt, "disabled") == 0;
+        let wireless = energy_grid::grid().wpt_charge(dim, pos, now) > 0;
+        fields.data = vec![
+            stored[0],
+            stored[1],
+            i32::from(active),
+            deflected[0],
+            deflected[1],
+            i32::from(enabled),
+            i32::from(wireless),
+        ];
     }
 }
 
@@ -324,7 +326,7 @@ pub fn register(r: &mut dyn Registrar) {
         declare(r, Box::new(WardEmitter(ward)));
     }
     declare(r, Box::new(DampeningPylon));
-    container(r, "kinetic_shield_generator", 5, "minecraft:hopper", &[0], &[0], &[0], &[0], &[0]);
+    container(r, "kinetic_shield_generator", 5, crate::ui_layout::MACHINE5, &[0], &[0], &[0], &[0], &[0]);
     let fuels = ItemSet::new(r, &["minecraft:redstone", "minecraft:redstone_block"]);
     declare(r, Box::new(KineticShield { fuels }));
 }

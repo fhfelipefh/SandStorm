@@ -23,6 +23,7 @@ impl Kind {
 }
 
 struct Projectile {
+    serial: u64,
     level: LevelRef,
     owner: EntityRef,
     position: [f64; 3],
@@ -54,6 +55,8 @@ struct State {
     paralyzed: Vec<Paralysis>,
 }
 
+static SERIAL: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+
 static STATE: Mutex<State> = Mutex::new(State { projectiles: Vec::new(), clouds: Vec::new(), paralyzed: Vec::new() });
 
 fn state() -> std::sync::MutexGuard<'static, State> {
@@ -74,6 +77,7 @@ pub fn launch(level: LevelRef, owner: EntityRef, position: [f64; 3], velocity: [
         position,
         velocity,
         kind,
+        serial: SERIAL.fetch_add(1, std::sync::atomic::Ordering::Relaxed),
         age: 0,
         collapse: 0,
         pierced: HashSet::new(),
@@ -116,12 +120,26 @@ pub fn tick(host: &mut dyn ServerHost) {
     };
     for projectile in &mut projectiles {
         step(host, projectile, &mut clouds);
+        show(host, projectile);
     }
     clouds.retain_mut(|cloud| linger(host, cloud));
     projectiles.retain(|projectile| !projectile.done);
     let mut state = state();
     state.projectiles.append(&mut projectiles);
     state.clouds.append(&mut clouds);
+}
+
+fn show(host: &mut dyn ServerHost, projectile: &Projectile) {
+    let mode = match projectile.kind {
+        Kind::Lapse => 0,
+        Kind::Reversal => 1,
+        Kind::Void => 2,
+        _ => return,
+    };
+    if !projectile.done {
+        let collapsing = projectile.collapse > 0;
+        crate::gap2_world::show_sphere(host, projectile.level, projectile.serial, mode, collapsing, projectile.position);
+    }
 }
 
 fn linger(host: &mut dyn ServerHost, cloud: &mut Cloud) -> bool {

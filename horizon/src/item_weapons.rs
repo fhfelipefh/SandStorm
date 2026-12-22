@@ -379,6 +379,7 @@ fn emp(host: &mut dyn ServerHost, shot: &Shooter) {
         fx::effect(host, shot.living, name, 140, 0);
     }
     fx::effect(host, shot.living, "slowness", 140, 4);
+    crate::ui_sync::interfere(shot.player.uuid(), 140);
     fx::sound(host, shot.level, shot.feet, "minecraft:entity.warden.sonic_boom", 1.8, 1.6);
     fx::sound(host, shot.level, shot.feet, "minecraft:entity.generic.explode", 1.2, 0.7);
     let [x, y, z] = shot.feet;

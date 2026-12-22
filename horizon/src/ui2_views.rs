@@ -1,0 +1,21 @@
+use crate::ui2_canvas::Canvas;
+use mod_api::{ClientHost, Screen};
+
+pub trait View: Sync {
+    fn screen(&self) -> Screen;
+    fn draw(&self, host: &dyn ClientHost, canvas: &mut Canvas<'_>, data: &[i32]);
+    fn click(&self, data: &[i32], at: [f32; 2]) -> Option<i32>;
+    fn tooltip(&self, host: &dyn ClientHost, data: &[i32], at: [f32; 2]) -> Vec<String>;
+}
+
+pub fn view(name: &str) -> Option<&'static dyn View> {
+    Some(match name {
+        "atmospheric_terraformer" => &crate::ui2_terraformer::TerraformerView,
+        "kinetic_shield_generator" => &crate::ui2_shield::ShieldView,
+        "cryo_revival_vat" => &crate::ui2_cryo::CryoView,
+        "spectral_survey_telescope" => &crate::ui2_telescope::TelescopeView,
+        "autonomous_sonic_turret" => &crate::ui2_turret::TurretView,
+        "orbital_mass_driver" => &crate::ui2_driver::DriverView,
+        _ => return None,
+    })
+}

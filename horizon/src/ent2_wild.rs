@@ -66,6 +66,11 @@ fn magnetic_escape(host: &mut dyn ServerHost, actor: &Actor) {
     for player in living_in(host, actor.level, around(actor.pos, 16.0, 16.0, 16.0), actor.entity) {
         if player.kind == PLAYER {
             effect(host, player.entity, "minecraft:nausea", 140, 0);
+            if let Some(living) = host.living(player.entity)
+                && let Some(found) = living.player(host)
+            {
+                crate::ui_sync::interfere(found.uuid(), 140);
+            }
         }
     }
     actor.entity.discard(host);

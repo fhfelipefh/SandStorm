@@ -1,8 +1,8 @@
 use mod_api::item::containers::ModBlockEntityFields as Fields;
 use mod_api::{
     BlockEntityPart, BlockEntityTickEvent, BlockEntityTicksEvent, BlockPart, BlockUpdateFlags, CanPlaceItemEvent, Compound, Direction,
-    Host, Identifier, ItemKey, ItemStack, LevelRef, MenuButtonEvent, ModContainer, ParticleKey, ParticleOptions,
-    Registrar, ScreenClickEvent, ScreenDrawEvent, ServerHost, SoundSource, Tag,
+    Host, Identifier, InteractionResult, ItemKey, ItemStack, LevelRef, MenuButtonEvent, ModContainer, ParticleKey, ParticleOptions,
+    Registrar, Screen, ScreenClickEvent, ScreenDrawEvent, ScreenEvent, ScreenTooltipEvent, ServerHost, SoundSource, Tag, UseWithoutItemEvent,
 };
 use std::sync::OnceLock;
 
@@ -31,6 +31,14 @@ pub trait Machine: Send + Sync + 'static {
     }
 
     fn press(&self, _button: usize, _fields: &mut Fields) {}
+
+    fn sneak_use(&self, _host: &mut dyn ServerHost, _player: u128, _pos: [i32; 3]) -> Option<InteractionResult> {
+        None
+    }
+
+    fn press_by(&self, _host: &mut dyn ServerHost, _player: u128, _pos: [i32; 3], button: usize, fields: &mut Fields) {
+        self.press(button, fields);
+    }
 }
 
 pub struct ProcPart {
@@ -49,10 +57,29 @@ pub fn button_at(count: usize, at: [f32; 2]) -> Option<usize> {
 }
 
 #[mod_api::horizon_part]
-impl BlockPart for ProcPart {}
+impl BlockPart for ProcPart {
+    fn use_without_item(&self, host: &mut dyn ServerHost, event: &mut UseWithoutItemEvent<'_>) -> Option<InteractionResult> {
+        let player = event.click.player;
+        if !crate::sys_util::sneaking(host, player) {
+            return None;
+        }
+        self.machine.sneak_use(host, player, event.click.pos)
+    }
+}
 
 #[mod_api::horizon_part]
 impl BlockEntityPart for ProcPart {
+    fn screen(&self, _: &dyn Host, event: &mut ScreenEvent<'_>) -> Option<Screen> {
+        let view = crate::ui2_views::view(self.machine.name())?;
+        (event.block == self.block).then(|| view.screen())
+    }
+
+    fn screen_tooltip(&self, host: &dyn mod_api::ClientHost, event: &mut ScreenTooltipEvent<'_>) {
+        if let Some(view) = crate::ui2_views::view(self.machine.name()).filter(|_| event.block == self.block) {
+            event.lines.extend(view.tooltip(host, event.data, event.at));
+        }
+    }
+
     fn can_place_item(&self, event: &mut CanPlaceItemEvent<'_>) -> Option<bool> {
         self.machine.admits(event.slot as usize, event.stack.item())
     }
@@ -68,7 +95,14 @@ impl BlockEntityPart for ProcPart {
         self.machine.tick(host, pos, &mut event.entity);
     }
 
-    fn screen_draw(&self, _: &dyn mod_api::ClientHost, event: &mut ScreenDrawEvent<'_>) {
+    fn screen_draw(&self, host: &dyn mod_api::ClientHost, event: &mut ScreenDrawEvent<'_>) {
+        if let Some(view) = crate::ui2_views::view(self.machine.name()) {
+            if event.block == self.block {
+                let mut canvas = crate::ui2_canvas::Canvas { origin: event.origin, draw: &mut *event.draw };
+                view.draw(host, &mut canvas, event.data);
+            }
+            return;
+        }
         let [x, y] = event.origin;
         for (line, text) in self.machine.hud(event.data).iter().enumerate() {
             event.draw.text(text, [x + HUD_X, y + 4.0 + line as f32 * HUD_LINE], 0xFFFF_FFFF, true);
@@ -81,15 +115,18 @@ impl BlockEntityPart for ProcPart {
     }
 
     fn screen_click(&self, _: &dyn mod_api::ClientHost, event: &mut ScreenClickEvent<'_>) -> Option<i32> {
+        if let Some(view) = crate::ui2_views::view(self.machine.name()) {
+            return view.click(event.data, event.at).filter(|_| event.block == self.block && !event.right);
+        }
         button_at(self.machine.buttons().len(), event.at).map(|index| index as i32)
     }
 
-    fn menu_button(&self, _: &mut dyn ServerHost, event: &mut MenuButtonEvent<'_>) {
+    fn menu_button(&self, host: &mut dyn ServerHost, event: &mut MenuButtonEvent<'_>) {
         let Ok(button) = usize::try_from(event.context.id) else {
             return;
         };
-        if button < self.machine.buttons().len() {
-            self.machine.press(button, &mut event.entity);
+        if button < self.machine.buttons().len() || crate::ui2_views::view(self.machine.name()).is_some() {
+            self.machine.press_by(host, event.context.player, event.context.pos, button, &mut event.entity);
         }
     }
 }

@@ -149,7 +149,7 @@ static NETWORK: AttachmentType<Network> = AttachmentType {
     sync: false,
 };
 
-static DRIVER: AttachmentType<Reserve> = AttachmentType {
+pub static DRIVER: AttachmentType<Reserve> = AttachmentType {
     namespace: "sandstorm",
     name: "mass_driver",
     default: || Reserve::full(DRIVER_PLANT),
@@ -175,7 +175,7 @@ pub fn network(host: &mut dyn ServerHost) -> Network {
     NETWORK.get(host.attachments(), Holder::Level).unwrap_or_default()
 }
 
-fn sees_sky(host: &dyn ServerHost, above: [i32; 3]) -> bool {
+pub fn sees_sky(host: &dyn ServerHost, above: [i32; 3]) -> bool {
     host.level(host.dimension()).and_then(|level| level.brightness(host, LightLayer::Sky, above)) == Some(15)
 }
 
@@ -183,7 +183,7 @@ fn blocked(host: &mut dyn ServerHost, player: u128) {
     util::action_bar(host, player, util::key("telemetry.sandstorm.satellite_launch_blocked"));
 }
 
-fn launch(host: &mut dyn ServerHost, player: u128, kind: Kind, at: [f64; 3]) {
+pub fn launch(host: &mut dyn ServerHost, player: u128, kind: Kind, at: [f64; 3]) {
     let mut value = network(host);
     value.launch(kind, now(host));
     let _ = NETWORK.set(host.attachments(), Holder::Level, value);
@@ -339,7 +339,7 @@ pub fn register(r: &mut dyn Registrar) {
     r.block_part(driver, MassDriverPart);
     let station = r.block_key(GROUND_STATION);
     r.block_part(station, GroundStationPart);
-    for name in ["orbital_mass_driver", "orbital_ground_station"] {
+    for name in ["orbital_ground_station"] {
         let kind = r.block_entity_type(name).blocks(&[name]).build();
         r.block_entity_part(&kind, OrbitalEntity).expect("native orbital block entity");
     }

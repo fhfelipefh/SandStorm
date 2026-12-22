@@ -37,7 +37,7 @@ pub fn consume(host: &mut dyn ServerHost, player: PlayerRef, amount: i64) -> boo
     }
     let now = charge(host, player);
     if now.energy < amount {
-        return false;
+        return crate::gap2_survival::consume(host, player, amount);
     }
     event_suit::set_charge(host, player, now.energy - amount, now.temperature);
     true

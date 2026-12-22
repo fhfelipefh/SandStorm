@@ -41,6 +41,26 @@ pub fn is_active() -> bool {
     with_schedule(|weather, _| weather.is_active()).unwrap_or(false)
 }
 
+pub fn threat(active: bool, ticks_left: i64) -> (i32, i64) {
+    let seconds = (ticks_left / 20).max(0);
+    if active {
+        (2, seconds)
+    } else {
+        (i32::from(ticks_left > 0 && ticks_left <= 1200), seconds)
+    }
+}
+
+pub fn forecast(game_time: i64) -> (i32, i64) {
+    with_schedule(|weather, next| {
+        if weather.is_active() {
+            threat(true, i64::from(weather.remaining_ticks()))
+        } else {
+            threat(false, next.unwrap_or_else(|| first_scheduled_storm(game_time)) - game_time)
+        }
+    })
+    .unwrap_or((0, 0))
+}
+
 pub fn solar_efficiency() -> f64 {
     with_schedule(|weather, _| weather.solar_efficiency_multiplier()).unwrap_or(1.0)
 }

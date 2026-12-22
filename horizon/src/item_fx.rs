@@ -200,6 +200,9 @@ pub fn effect(host: &mut dyn ServerHost, living: LivingRef, name: &str, duration
 }
 
 pub fn accelerate(host: &mut dyn ServerHost, entity: EntityRef, velocity: [f64; 3]) {
+    if crate::gap2_survival::shields(host, entity) {
+        return;
+    }
     let player = host.living(entity).and_then(|living| living.player(host));
     match player {
         Some(player) => {

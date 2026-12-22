@@ -458,22 +458,6 @@ impl Machine for Terraformer {
         Some(set.contains(item))
     }
 
-    fn hud(&self, data: &[i32]) -> Vec<String> {
-        let value = |index: usize| data.get(index).copied().unwrap_or(0);
-        let current = tier(value(4));
-        vec![
-            format!("Tier {} raio {}", current.tier, current.radius),
-            format!("FE {}k/{}k", value(0), current.capacity / 1000),
-            format!("Agua {}/{}", value(1), current.water),
-            format!("Min {} Sem {}", value(2), value(3)),
-            format!("{} raios {}", if value(5) != 0 { "Ativo" } else { "Parado" }, if value(6) != 0 { "on" } else { "off" }),
-        ]
-    }
-
-    fn buttons(&self) -> &'static [&'static str] {
-        &["Raios", "Tier"]
-    }
-
     fn press(&self, button: usize, fields: &mut Fields) {
         match button {
             0 => {
@@ -585,7 +569,18 @@ impl Machine for Terraformer {
         write_int(&mut fields.nbt, "seedUnits", seeds);
         write_int(&mut fields.nbt, "active", i32::from(active));
         write_int(&mut fields.nbt, "dissipatingTicks", dissipating);
-        fields.data = vec![energy / 1000, water, minerals, seeds, current.tier, i32::from(active), i32::from(lightning)];
+        let stored = crate::ui_layout::split(i64::from(energy));
+        let tank = crate::ui_layout::split(i64::from(water));
+        fields.data = vec![
+            stored[0],
+            stored[1],
+            tank[0],
+            tank[1],
+            current.tier,
+            i32::from(active),
+            i32::from(lightning),
+            i32::from(dissipating > 0),
+        ];
     }
 }
 
@@ -748,7 +743,7 @@ pub fn register(r: &mut dyn Registrar) {
         r,
         "atmospheric_terraformer",
         9,
-        "minecraft:generic_3x3",
+        crate::ui_layout::MACHINE9,
         &[SLOT_WATER_OUT],
         &[SLOT_WATER_IN, SLOT_MINERAL, SLOT_SEEDS, SLOT_SAPLINGS, SLOT_FUEL],
         &[SLOT_MINERAL, SLOT_SEEDS, SLOT_SAPLINGS, SLOT_FUEL, SLOT_UPGRADE],

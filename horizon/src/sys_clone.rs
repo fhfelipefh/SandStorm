@@ -318,6 +318,15 @@ pub fn activate(host: &mut dyn ServerHost, player: u128, pos: [i32; 3]) {
     status(host, player, current, ready);
 }
 
+pub fn seed(host: &mut dyn ServerHost, player: u128, pos: [i32; 3], ready: bool) {
+    let dimension = host.dimension();
+    let Some(mut value) = prune(host, player) else { return };
+    value.ensure(tuple(pos), dimension).has_clone = ready;
+    save(host, player, value);
+    let updated = level_of(host, dimension).and_then(|level| level.game_time(host)).unwrap_or(0);
+    keep_vitals(host, pos, Vitals { updated, ..Vitals::default() });
+}
+
 pub fn transfer(host: &mut dyn ServerHost, player: u128, pos: [i32; 3]) {
     let dimension = host.dimension();
     let Some(mut value) = prune(host, player) else { return };

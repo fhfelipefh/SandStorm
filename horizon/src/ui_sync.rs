@@ -1,6 +1,8 @@
 use crate::event_suit::{self, UPGRADE_TAG};
 use crate::event_world::{OVERWORLD, block_pos, effect, is_sandstorm_world, is_sheltered, players, remove_effect, tags_of};
-use crate::{event_weather, sys_util as util};
+use crate::ui2_canvas::{fill_template, tr};
+use crate::{event_weather, item_consumables, sys_util as util};
+use crate::chip::ExoSuitChip;
 use mod_api::{
     ClientHost, ComputeFogColorEvent, GuiLayer, GuiLayerDrawEvent, GuiLayerPlacement, HandlerThread, IPayloadContext,
     IPayloadHandler, KeyRegistration, PayloadBytes, PayloadDeclaration, PayloadDirection, PayloadHandleError, PayloadId,
@@ -16,6 +18,7 @@ const PERIOD: u64 = 10;
 const SIZE: usize = 24;
 const DUST: [f32; 3] = [0.74, 0.57, 0.41];
 const LAMP_EFFECT_TICKS: i32 = 300;
+const WARNING: &str = "hud.sandstorm.hz.magnetic_interference";
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Sync {
@@ -26,16 +29,22 @@ pub struct Sync {
     pub energy: i64,
     pub capacity: i64,
     pub temperature: i32,
+    pub mugen: bool,
+    pub interference: u16,
+    pub injector: u8,
+    pub stims: u16,
 }
 
 impl Sync {
     pub fn encode(self) -> Vec<u8> {
         let mut bytes = Vec::with_capacity(SIZE);
         bytes.extend(self.storm.to_be_bytes());
-        bytes.extend([u8::from(self.exposed), self.armor, self.lamp, 0, 0, 0]);
+        bytes.extend([u8::from(self.exposed), self.armor, self.lamp, u8::from(self.mugen), self.injector, 0]);
         bytes.extend((self.energy.clamp(0, i64::from(u32::MAX)) as u32).to_be_bytes());
         bytes.extend((self.capacity.clamp(0, i64::from(u32::MAX)) as u32).to_be_bytes());
         bytes.extend(self.temperature.to_be_bytes());
+        bytes.extend(self.interference.to_be_bytes());
+        bytes.extend(self.stims.to_be_bytes());
         bytes.resize(SIZE, 0);
         bytes
     }
@@ -53,6 +62,10 @@ impl Sync {
             energy: i64::from(word(8)?),
             capacity: i64::from(word(12)?),
             temperature: word(16)? as i32,
+            mugen: bytes[5] != 0,
+            injector: bytes[6],
+            interference: u16::from_be_bytes([bytes[20], bytes[21]]),
+            stims: u16::from_be_bytes([bytes[22], bytes[23]]),
         })
     }
 
@@ -100,9 +113,11 @@ struct Server {
     ticks: u64,
     lamps: BTreeMap<u128, u8>,
     toggles: Vec<u128>,
+    interference: BTreeMap<u128, u16>,
 }
 
-static SERVER: Mutex<Server> = Mutex::new(Server { ticks: 0, lamps: BTreeMap::new(), toggles: Vec::new() });
+static SERVER: Mutex<Server> =
+    Mutex::new(Server { ticks: 0, lamps: BTreeMap::new(), toggles: Vec::new(), interference: BTreeMap::new() });
 
 #[derive(Clone, Copy)]
 struct Client {
@@ -112,7 +127,19 @@ struct Client {
 }
 
 const IDLE: Client = Client {
-    sync: Sync { storm: 0, exposed: false, armor: 0, lamp: 0, energy: 0, capacity: 0, temperature: 0 },
+    sync: Sync {
+        storm: 0,
+        exposed: false,
+        armor: 0,
+        lamp: 0,
+        energy: 0,
+        capacity: 0,
+        temperature: 0,
+        mugen: false,
+        interference: 0,
+        injector: 0,
+        stims: 0,
+    },
     exposure: 0.0,
     ticks: 0,
 };
@@ -128,6 +155,35 @@ pub fn reset() {
         server.ticks = 0;
         server.lamps.clear();
         server.toggles.clear();
+        server.interference.clear();
+    }
+}
+
+pub fn interfere(player: u128, ticks: u16) {
+    if let Ok(mut server) = SERVER.lock() {
+        let held = server.interference.entry(player).or_insert(0);
+        *held = (*held).max(ticks);
+    }
+}
+
+fn take_interference(player: u128) -> u16 {
+    let Ok(mut server) = SERVER.lock() else { return 0 };
+    let left = server.interference.get(&player).copied().unwrap_or(0);
+    if left > PERIOD as u16 {
+        server.interference.insert(player, left - PERIOD as u16);
+    } else {
+        server.interference.remove(&player);
+    }
+    left
+}
+
+pub fn injector_code(readout: Option<(Option<usize>, u32)>) -> (u8, u16) {
+    match readout {
+        None => (0, 0),
+        Some((chosen, total)) => {
+            let code = chosen.and_then(|index| u8::try_from(index + 2).ok()).unwrap_or(1);
+            (code, u16::try_from(total).unwrap_or(u16::MAX))
+        }
     }
 }
 
@@ -202,7 +258,15 @@ fn player_sync(host: &mut dyn ServerHost, player: PlayerRef, sandstorm: bool) {
             energy = left;
         }
     }
+    let creative = player.is_creative(host).unwrap_or(false);
+    let spectator = player.is_spectator(host).unwrap_or(false);
+    let barrier = armor == 4 && suit.has_chip(ExoSuitChip::AsymptoticInfinityBarrier);
+    let (injector, stims) = injector_code(item_consumables::injector_readout(host, player));
     let mut sync = Sync {
+        mugen: barrier && (creative || spectator || energy > 0),
+        interference: take_interference(uuid),
+        injector,
+        stims,
         armor: u8::try_from(armor).unwrap_or(0),
         lamp,
         energy,
@@ -298,6 +362,9 @@ pub fn client_tick(host: &mut dyn ClientHost) {
         state.exposure = exposure_step(state.exposure, target);
         state.ticks = state.ticks.wrapping_add(1);
     }
+    let state = client();
+    let intensity = f64::from(state.sync.intensity());
+    crate::ui2_storm::client_tick(host, intensity, f64::from(state.exposure));
     if host.consume_click("sandstorm", "flashlight") {
         let _ = host.send_payload_to_server(&PayloadId(LAMP_CHANNEL.to_string()), PayloadBytes(Vec::new()));
     }
@@ -334,19 +401,41 @@ pub fn temperature_color(temperature: f64) -> u32 {
     }
 }
 
-pub fn telemetry(sync: Sync) -> Vec<(String, u32)> {
+pub fn telemetry(sync: Sync, translate: &dyn Fn(&str) -> String) -> Vec<(String, u32)> {
     let mut lines = Vec::new();
+    let glitch = sync.interference > 0;
     if sync.armor > 0 {
         let percent = if sync.capacity > 0 { sync.energy as f64 * 100.0 / sync.capacity as f64 } else { 0.0 };
         let temperature = f64::from(sync.temperature) / 100.0;
-        lines.push((format!("BAT: {percent:.2}%"), battery_color(percent)));
-        lines.push((format!("TEMP: {temperature:.2} °C"), temperature_color(temperature)));
+        if glitch {
+            lines.push((format!("BAT: ERR_#{}%", sync.interference % 99), 0xFFFF_1744));
+            lines.push(("TEMP: ???.?? °C".to_owned(), 0xFFFF_9100));
+        } else {
+            lines.push((format!("BAT: {percent:.2}%"), battery_color(percent)));
+            lines.push((format!("TEMP: {temperature:.2} °C"), temperature_color(temperature)));
+        }
     }
-    match sync.lamp {
-        1 => lines.push(("[LAMP: LOW]".to_owned(), 0xFF00_E676)),
-        2 => lines.push(("[LAMP: MEDIUM]".to_owned(), 0xFFFF_D600)),
-        3 => lines.push(("[LAMP: HIGH]".to_owned(), 0xFF00_E5FF)),
-        _ => {}
+    let lamp = match sync.lamp {
+        1 => Some(("hud.sandstorm.hz.lamp.low", 0xFF00_E676)),
+        2 => Some(("hud.sandstorm.hz.lamp.medium", 0xFFFF_D600)),
+        3 => Some(("hud.sandstorm.hz.lamp.high", 0xFF00_E5FF)),
+        _ => None,
+    };
+    if let Some((key, color)) = lamp {
+        lines.push((translate(key), color));
+    }
+    if sync.mugen {
+        lines.push((translate("hud.sandstorm.mugen_active"), 0xFF80_F4FF));
+    }
+    if sync.injector == 1 {
+        lines.push((translate("hud.sandstorm.hz.hypo.empty"), 0xFFFF_5252));
+    } else if let Some(entry) = usize::from(sync.injector)
+        .checked_sub(2)
+        .and_then(|index| item_consumables::CONSUMABLES.get(index))
+    {
+        let name = translate(&format!("item.{}", entry.item.replace(':', "."))).to_uppercase();
+        let text = fill_template(&translate("hud.sandstorm.hz.hypo.loaded"), &[name, sync.stims.to_string()]);
+        lines.push((text, 0xFF00_E5FF));
     }
     lines
 }
@@ -359,7 +448,7 @@ pub fn grain(index: u32, tick: u32, width: i64, height: i64) -> [i64; 3] {
     [width - start, y, length]
 }
 
-pub fn draw_hud(event: &mut GuiLayerDrawEvent<'_>) {
+pub fn draw_hud(host: &dyn ClientHost, event: &mut GuiLayerDrawEvent<'_>) {
     if event.layer != HUD_LAYER {
         return;
     }
@@ -377,7 +466,27 @@ pub fn draw_hud(event: &mut GuiLayerDrawEvent<'_>) {
             event.draw.fill([x as f32, y as f32, length as f32, 1.0], (alpha << 24) | color);
         }
     }
-    let lines = telemetry(state.sync);
+    if state.sync.mugen {
+        let border = 0x1200_E5FF;
+        event.draw.fill([0.0, 0.0, width, 2.0], border);
+        event.draw.fill([0.0, height - 2.0, width, 2.0], border);
+        event.draw.fill([0.0, 0.0, 2.0, height], border);
+        event.draw.fill([width - 2.0, 0.0, 2.0, height], border);
+    }
+    let translate = |key: &str| tr(host, key);
+    if state.sync.interference > 0 {
+        let glitch = if state.ticks % 4 < 2 { 0x55FF_1744 } else { 0x5500_E5FF };
+        event.draw.fill([0.0, 0.0, width, 3.0], glitch);
+        event.draw.fill([0.0, height - 3.0, width, 3.0], glitch);
+        if state.ticks % 6 < 3 {
+            let line = (state.ticks.wrapping_mul(17) % height.max(1.0) as u32) as f32;
+            event.draw.fill([0.0, line, width, 1.0], 0x4400_E5FF);
+        }
+        let warning = translate(WARNING);
+        let left = (width - event.draw.text_width(&warning)) / 2.0;
+        event.draw.text(&warning, [left, 8.0], 0xFFFF_1744, true);
+    }
+    let lines = telemetry(state.sync, &translate);
     if lines.is_empty() {
         return;
     }
@@ -420,7 +529,19 @@ mod ui_sync_rules {
 
     #[test]
     fn the_sync_packet_round_trips() {
-        let sync = Sync { storm: 850, exposed: true, armor: 4, lamp: 2, energy: 120_000, capacity: 150_000, temperature: -350 };
+        let sync = Sync {
+            storm: 850,
+            exposed: true,
+            armor: 4,
+            lamp: 2,
+            energy: 120_000,
+            capacity: 150_000,
+            temperature: -350,
+            mugen: true,
+            interference: 140,
+            injector: 3,
+            stims: 12,
+        };
         assert_eq!(Sync::decode(&sync.encode()), Some(sync));
         assert_eq!(Sync::decode(&[1, 2, 3]), None);
     }
@@ -445,8 +566,9 @@ mod ui_sync_rules {
 
     #[test]
     fn telemetry_shows_only_what_the_player_has() {
-        assert!(telemetry(Sync::default()).is_empty());
-        let lines = telemetry(Sync { armor: 1, energy: 50, capacity: 200, temperature: 3660, ..Sync::default() });
+        let same = |key: &str| key.to_owned();
+        assert!(telemetry(Sync::default(), &same).is_empty());
+        let lines = telemetry(Sync { armor: 1, energy: 50, capacity: 200, temperature: 3660, ..Sync::default() }, &same);
         assert_eq!(lines[0].0, "BAT: 25.00%");
         assert_eq!(lines[1].0, "TEMP: 36.60 °C");
         assert!(grain(3, 100, 320, 240)[1] < 240);

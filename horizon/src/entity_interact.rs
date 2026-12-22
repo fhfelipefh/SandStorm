@@ -41,7 +41,7 @@ pub fn decide(species: Species, item: &str, sneaking: bool, state: Target) -> Ac
         let firewalled = species == Species::CyberMole && !state.deactivated;
         return if state.owned || firewalled { Action::Nothing } else { Action::Tame };
     }
-    if lance && matches!(species, Species::Fanghorn | Species::Frostclaw | Species::Glinthawk | Species::Grazer) {
+    if lance && matches!(species, Species::Fanghorn | Species::Frostclaw | Species::Glinthawk | Species::Grazer | Species::CyberMole | Species::Waterwing | Species::Vulture) {
         return if state.owned { Action::Nothing } else { Action::Override };
     }
     match species {

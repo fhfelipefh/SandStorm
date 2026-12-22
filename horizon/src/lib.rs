@@ -176,6 +176,17 @@ const MACHINES: &[MachineConfig] = &[
 ];
 
 mod sys_clone;
+mod ui2_canvas;
+mod ui2_cryo;
+mod ui2_cyborg;
+mod ui2_driver;
+mod ui2_radar;
+mod ui2_shield;
+mod ui2_storm;
+mod ui2_telescope;
+mod ui2_terraformer;
+mod ui2_turret;
+mod ui2_views;
 mod ui_console;
 mod ui_layout;
 mod ui_machines;
@@ -193,13 +204,30 @@ mod gap_defense;
 mod gap_furnace;
 mod gap_terraformer;
 mod gap_zones;
+mod gap2_biospheres;
+mod gap2_cyborg;
+mod gap2_devices;
+mod gap2_facilities;
+mod gap2_overlay;
+mod gap2_rappel;
+mod gap2_recall;
+mod gap2_survival;
+mod gap2_world;
+mod selftest_content;
+mod selftest_core;
+mod selftest_machines;
+mod selftest_recipe_ids;
+mod selftest_world;
 
 #[derive(Default)]
 struct SandStorm;
 
 #[mod_api::horizon_mod]
 impl Hooks for SandStorm {
-    fn server_tick(&self, host: &mut dyn ServerHost, _event: &mut ServerTickEvent<'_>) {
+    fn server_tick(&self, host: &mut dyn ServerHost, event: &mut ServerTickEvent<'_>) {
+        if !matches!(event.phase, mod_api::ServerTickPhase::ServerTickEnd { .. }) {
+            return;
+        }
         if let Some(now) = event_world::overworld(host).and_then(|level| level.game_time(host)) {
             gap_zones::advance(now);
         }
@@ -217,7 +245,12 @@ impl Hooks for SandStorm {
         event_emp::tick(host);
         sys_quest::server_tick(host);
         gap_commands::tick(host);
+        gap2_recall::tick(host);
+        gap2_rappel::tick(host);
+        gap2_world::tick(host);
+        gap2_survival::tick(host);
         more_hooks::tick(host);
+        selftest_core::tick(host);
         for (command, attempts) in loot::drain_batch() {
             if !host.commands().run_command(&command) {
                 loot::requeue(command, attempts);
@@ -324,9 +357,20 @@ impl Hooks for SandStorm {
         gap_defense::register(r);
         gap_terraformer::register(r);
         gap_furnace::register(r);
+        gap2_devices::register(r);
+        gap2_overlay::register(r);
+        gap2_recall::register(r);
+        gap2_survival::register(r);
         ui_machines::register(r);
         ui_console::register(r);
         ui_sync::register(r);
+        ui2_cryo::register(r);
+        ui2_driver::register(r);
+        ui2_telescope::register(r);
+        ui2_turret::register(r);
+        ui2_radar::register(r);
+        ui2_cyborg::register(r);
+        ui2_storm::register(r);
     }
 
     fn server_stopped(&self, _: &mut dyn ServerHost, _: &mut mod_api::ServerStoppedEvent) {
@@ -342,7 +386,14 @@ impl Hooks for SandStorm {
         event_emp::reset();
         gap_zones::reset();
         gap_commands::reset();
+        gap2_cyborg::reset();
+        gap2_overlay::reset();
+        gap2_rappel::reset();
+        gap2_recall::reset();
+        gap2_survival::reset();
+        gap2_world::reset();
         more_hooks::reset();
+        selftest_core::reset();
         entity_hooks::reset();
         ui_machines::reset();
         ui_sync::reset();
@@ -443,10 +494,25 @@ impl Hooks for SandStorm {
     }
 
     fn living_incoming_damage(&self, _: &mut dyn mod_api::LevelRandomHost, event: &mut mod_api::LivingIncomingDamageEvent<'_>) -> mod_api::Flow {
-        if entity_mobs::on_incoming_damage(event) {
+        if gap2_survival::incoming_damage(event) || entity_mobs::on_incoming_damage(event) {
             return mod_api::Flow::Cancel;
         }
         mod_api::Flow::Continue
+    }
+
+    fn living_knockback(&self, _: &mut dyn mod_api::LevelRandomHost, event: &mut mod_api::LivingKnockbackEvent<'_>) -> mod_api::Flow {
+        if gap2_survival::knockback(event.entity) {
+            return mod_api::Flow::Cancel;
+        }
+        mod_api::Flow::Continue
+    }
+
+    fn explosion_knockback(&self, host: &mut dyn ServerHost, event: &mut mod_api::ExplosionKnockbackEvent<'_>) {
+        if let Some(entity) = event.entity.and_then(|id| host.entity(id))
+            && gap2_survival::shields(host, entity)
+        {
+            *event.knockback_velocity = [0.0; 3];
+        }
     }
 
     fn living_death(&self, host: &mut dyn ServerHost, event: &mut mod_api::LivingDeathEvent<'_>) -> mod_api::Flow {
@@ -475,15 +541,21 @@ impl Hooks for SandStorm {
 
     fn client_tick_post(&self, host: &mut dyn mod_api::ClientHost, _: &mut mod_api::ClientTickPostEvent) {
         entity_input::on_client_tick(host);
+        gap2_recall::client_tick(host);
+        gap2_overlay::client_tick(host);
         ui_sync::client_tick(host);
+    }
+
+    fn submit_custom_geometry(&self, host: &dyn mod_api::ClientHost, event: &mut mod_api::SubmitCustomGeometryEvent<'_>) {
+        gap2_overlay::draw(host, event);
     }
 
     fn register_gui_layers(&self, _: &RegistrationContext, event: &mut mod_api::RegisterGuiLayersEvent<'_>) {
         ui_sync::gui_layers(event.layers);
     }
 
-    fn gui_layer_draw(&self, _: &dyn mod_api::ClientHost, event: &mut mod_api::GuiLayerDrawEvent<'_>) {
-        ui_sync::draw_hud(event);
+    fn gui_layer_draw(&self, host: &dyn mod_api::ClientHost, event: &mut mod_api::GuiLayerDrawEvent<'_>) {
+        ui_sync::draw_hud(host, event);
     }
 
     fn compute_fog_color(&self, _: &dyn mod_api::ClientHost, event: &mut mod_api::ComputeFogColorEvent<'_>) {

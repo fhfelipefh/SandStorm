@@ -245,7 +245,16 @@ pub fn reset() {
     *cache() = Cache::default();
 }
 
+struct Unseen;
+
+impl EntityRenderer for Unseen {
+    fn submit(&self, _: &EntityRenderState, _: &mut dyn BlockEntityDrawContext) -> Result<(), String> {
+        Ok(())
+    }
+}
+
 pub fn register(renderers: &mut dyn EntityRenderers) {
+    renderers.register("sandstorm:medbay_seat".to_string(), Arc::new(Unseen));
     for species in ALL_SPECIES {
         if let Some(model) = model_of(species) {
             let creature = Creature { species, model, root: layer(model).bake_root() };
