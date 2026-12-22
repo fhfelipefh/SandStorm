@@ -109,6 +109,7 @@ mod item_tools;
 mod block_contact;
 mod block_interact;
 mod block_menu;
+mod entity_sizes;
 mod proc_common;
 mod proc_power;
 mod proc_furnace;
@@ -283,6 +284,13 @@ impl Hooks for SandStorm {
 
     fn level_load(&self, host: &mut dyn ServerHost, event: &mut mod_api::LevelLoadEvent<'_>) {
         spaceship::on_level_load(host, event.dimension);
+    }
+
+    fn entity_size(&self, host: &dyn mod_api::Host, event: &mut mod_api::EntitySizeEvent<'_>) {
+        let Some(kind) = event.entity.kind(host).map(|key| key.id(host)) else { return };
+        if let Some((_, width, height)) = entity_sizes::SIZES.iter().find(|(id, _, _)| *id == kind) {
+            *event.size = [*width, *height, *height * 0.85];
+        }
     }
 
     fn entity_leave_level(&self, host: &mut dyn ServerHost, event: &mut mod_api::EntityLeaveLevelEvent<'_>) {

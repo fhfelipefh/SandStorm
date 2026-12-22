@@ -1,5 +1,3 @@
 {
-  "template": "minecraft:zombie",
-  "width": 1.4,
-  "height": 2.7
+  "template": "minecraft:zombie"
 }

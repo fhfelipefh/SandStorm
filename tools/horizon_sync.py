@@ -584,9 +584,6 @@ def build_entity(name, info, item_names):
         return None
     template = "minecraft:wolf" if info["base"] == "TamableAnimal" else "minecraft:zombie"
     decl = {"template": template}
-    if info["width"] and info["height"]:
-        decl["width"] = info["width"]
-        decl["height"] = info["height"]
     return decl
 
 
@@ -959,6 +956,17 @@ def write_creative_tab(names):
     )
 
 
+def write_entity_sizes(names):
+    sized = sorted(
+        (name, info["width"], info["height"])
+        for name, info in parse_entities().items()
+        if name in names and info["width"] and info["height"] and info["base"] not in ("Entity", "ThrowableItemProjectile")
+    )
+    rows = "".join(f'    ("{NS}:{name}", {width}, {height}),\n' for name, width, height in sized)
+    text = f"pub const SIZES: [(&str, f32, f32); {len(sized)}] = [\n{rows}];\n"
+    (HZ / "src" / "entity_sizes.rs").write_text(text, encoding="utf-8", newline="\n")
+
+
 def main():
     blocks, items, skipped = generate()
     sync_resources()
@@ -967,6 +975,7 @@ def main():
     write_vanilla_recipes()
     names = declared_ids()
     write_creative_tab(names)
+    write_entity_sizes(set(names["entity_type"]))
     dropped = sanitize_tags(names) + sanitize_recipes(names)
     print(f"blocks={blocks} items={items} skipped={len(skipped)} dropped={len(dropped)} machine_recipes={len(recipes)}")
     for line in skipped:
