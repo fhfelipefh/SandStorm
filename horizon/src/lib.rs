@@ -285,6 +285,14 @@ impl Hooks for SandStorm {
         spaceship::on_level_load(host, event.dimension);
     }
 
+    fn entity_leave_level(&self, host: &mut dyn ServerHost, event: &mut mod_api::EntityLeaveLevelEvent<'_>) {
+        if matches!(event.kind, "sandstorm:apex_sandworm" | "sandstorm:warden_android") {
+            if let Some(entity) = host.entity(event.entity) {
+                entity_sandworm::remove_boss_bar(host, entity);
+            }
+        }
+    }
+
     fn server_started(&self, host: &mut dyn ServerHost, _: &mut mod_api::ServerStartedEvent) {
         spaceship::on_server_started(host);
     }

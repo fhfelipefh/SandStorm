@@ -16,12 +16,13 @@ Abrir o mundo `sandstorm_fresh` com a variável `SANDSTORM_SELFTEST=1` e ler as 
 ## Verificado na tela
 
 - Datapad e resgate de quest, ícones da aba criativa, telas das máquinas, modelos das entidades e traje.
-- Não conferidas no jogo: telas do criostato, da espiral holográfica, do escudo de plasma, da cápsula de sono e do drive quântico; barra do chefe após a morte.
+- Telas do resfriador criogênico, espiral holográfica, escudo de plasma, cápsula de sono e drive quântico.
+- Barra do chefe some quando ele morre; a quest resgatada continua depois de reabrir o mundo.
 
 ## Não verificado no jogo
 
 3. Cliques de itens e armas, manivela, quests e clonagem.
-4. Persistência depois de recarregar o mundo.
+4. Persistência de máquinas e inventários depois de recarregar o mundo.
 5. Porta de biosfera, cura da cápsula, balde no módulo de overdrive e troca de modo da cerca.
 
 ## Diferenças e limites conhecidos
