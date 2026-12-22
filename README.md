@@ -215,7 +215,7 @@ As galerias abaixo apresentam prévias geradas a partir dos modelos e texturas d
 ## 🧱 Novos Blocos, Maquinários & Automação
 
 <details>
-<summary><b>Clique para expandir o catálogo de maquinários e blocos (39 modelos)</b></summary>
+<summary><b>Clique para expandir o catálogo de maquinários e blocos (40 modelos)</b></summary>
 <br>
 
 <table width="100%">
@@ -372,13 +372,13 @@ As galerias abaixo apresentam prévias geradas a partir dos modelos e texturas d
       <b>Gerador Manual de Manivela</b><br>
       <sub>Geração Cinética Early-Game por Clique</sub>
     </td>
+  </tr>
+  <tr>
     <td align="center" width="25%" valign="top">
       <img src="docs/images/blocks/wireless_solar_receiver.png" width="140" alt="Receptor Solar WPT"><br>
       <b>Receptor Solar WPT</b><br>
       <sub>Recepção e Distribuição de Energia Sem Fio</sub>
     </td>
-  </tr>
-  <tr>
     <td align="center" width="25%" valign="top">
       <img src="docs/images/blocks/wpc_planks.png" width="140" alt="Tábuas de Madeira Plástica (WPC)"><br>
       <b>Tábuas de Madeira Plástica (WPC)</b><br>
@@ -394,13 +394,13 @@ As galerias abaixo apresentam prévias geradas a partir dos modelos e texturas d
       <b>Ânfora de Terracota</b><br>
       <sub>Relíquia Cerâmica Quebrável & Decorativa</sub>
     </td>
+  </tr>
+  <tr>
     <td align="center" width="25%" valign="top">
       <img src="docs/images/blocks/clay_urn.png" width="140" alt="Urna Antiga de Argila"><br>
       <b>Urna Antiga de Argila</b><br>
       <sub>Vaso Ancestral de Barro Entalhado</sub>
     </td>
-  </tr>
-  <tr>
     <td align="center" width="25%" valign="top">
       <img src="docs/images/blocks/sandstone_statue.png" width="140" alt="Estátua Guardiã de Arenito"><br>
       <b>Estátua Guardiã de Arenito</b><br>
@@ -416,13 +416,13 @@ As galerias abaixo apresentam prévias geradas a partir dos modelos e texturas d
       <b>Farol de Exclusão</b><br>
       <sub>Esfera Protegida de 16 Blocos</sub>
     </td>
+  </tr>
+  <tr>
     <td align="center" width="25%" valign="top">
       <img src="docs/images/blocks/pressure_dome_emitter.png" width="140" alt="Emissor de Domo Pressurizado"><br>
       <b>Emissor de Domo Pressurizado</b><br>
       <sub>Sala Selada Contra Monstros</sub>
     </td>
-  </tr>
-  <tr>
     <td align="center" width="25%" valign="top">
       <img src="docs/images/blocks/salt_iron_fence_emitter.png" width="140" alt="Emissor de Cerca de Sal e Ferro"><br>
       <b>Emissor de Cerca de Sal e Ferro</b><br>
@@ -438,7 +438,6 @@ As galerias abaixo apresentam prévias geradas a partir dos modelos e texturas d
       <b>Emissor de Rede EMP</b><br>
       <sub>Paralisa Mobs Eletrônicos</sub>
     </td>
-    <td width="25%"></td>
   </tr>
 </table>
 
@@ -466,7 +465,7 @@ A placa militar no estágio final também pode apresentar uma aparência fratura
 ## ⚔️ Arsenal Tático, Armas & Equipamentos
 
 <details>
-<summary><b>Clique para expandir o arsenal de armas e equipamentos (31 modelos)</b></summary>
+<summary><b>Clique para expandir o arsenal de armas e equipamentos (28 modelos)</b></summary>
 <br>
 
 <table width="100%">
@@ -575,22 +574,12 @@ A placa militar no estágio final também pode apresentar uma aparência fratura
       <sub>Componente Aerodinâmico Ultraleve</sub>
     </td>
     <td align="center" width="25%" valign="top">
-      <img src="docs/images/weapons/scavenger_vulture_spawn_egg.png" width="140" alt="Ovo de Abutre Sucateiro"><br>
-      <b>Ovo de Abutre Sucateiro</b><br>
-      <sub>Incubação Mecatrônica Predatória</sub>
-    </td>
-  </tr>
-  <tr>
-    <td align="center" width="25%" valign="top">
       <img src="docs/images/weapons/salvaged_polymer.png" width="140" alt="Polímero Recuperado"><br>
       <b>Polímero Recuperado</b><br>
       <sub>Resina Termoplástica Reciclada para WPC</sub>
     </td>
-    <td align="center" width="25%" valign="top">
-      <img src="docs/images/weapons/cyber_mole_spawn_egg.png" width="140" alt="Ovo de Toupeira Cibernética"><br>
-      <b>Ovo de Toupeira Cibernética</b><br>
-      <sub>Incubação Mecatrônica Subterrânea</sub>
-    </td>
+  </tr>
+  <tr>
     <td align="center" width="25%" valign="top">
       <img src="docs/images/weapons/energized_vibro_blade.png" width="140" alt="Lâmina Vibro Motorizada"><br>
       <b>Lâmina Vibro Motorizada</b><br>
@@ -601,8 +590,6 @@ A placa militar no estágio final também pode apresentar uma aparência fratura
       <b>Módulo de Esquiva Neural</b><br>
       <sub>Propulsor de Evasão Instantânea do Traje</sub>
     </td>
-  </tr>
-  <tr>
     <td align="center" width="25%" valign="top">
       <img src="docs/images/weapons/suit_capacity_expander.png" width="140" alt="Expansor de Matriz do Traje"><br>
       <b>Expansor de Matriz do Traje</b><br>
@@ -613,6 +600,8 @@ A placa militar no estágio final também pode apresentar uma aparência fratura
       <b>Célula de Energia Portátil</b><br>
       <sub>Bateria Tática Auxiliar de Inventário</sub>
     </td>
+  </tr>
+  <tr>
     <td align="center" width="25%" valign="top">
       <img src="docs/images/weapons/hound_defense_module.png" width="140" alt="Blindagem Canina Reforçada"><br>
       <b>Blindagem Canina Reforçada</b><br>
@@ -623,24 +612,16 @@ A placa militar no estágio final também pode apresentar uma aparência fratura
       <b>Garras de Choque Caninas</b><br>
       <sub>Módulo Ofensivo Elétrico para Cães</sub>
     </td>
-  </tr>
-  <tr>
     <td align="center" width="25%" valign="top">
       <img src="docs/images/weapons/hound_dodge_module.png" width="140" alt="Propulsor de Evasão Solar"><br>
       <b>Propulsor de Evasão Solar</b><br>
       <sub>Módulo de Mobilidade e Salto para Cães</sub>
     </td>
     <td align="center" width="25%" valign="top">
-      <img src="docs/images/weapons/cyber_hound_spawn_egg.png" width="140" alt="Ovo de Cão Cibernético"><br>
-      <b>Ovo de Cão Cibernético</b><br>
-      <sub>Incubação Mecatrônica do Guardião Canino</sub>
-    </td>
-    <td align="center" width="25%" valign="top">
       <img src="docs/images/weapons/pneumatic_sand_blaster.png" width="140" alt="Lança-Areia Pneumático"><br>
       <b>Lança-Areia Pneumático</b><br>
       <sub>Dispersão Balística por Vácuo de Sedimentos</sub>
     </td>
-    <td width="25%"></td>
   </tr>
 </table>
 
