@@ -1,0 +1,45 @@
+{
+  "template": "minecraft:iron_leggings",
+  "rarity": "uncommon",
+  "components": {
+    "minecraft:max_damage": 375,
+    "minecraft:unbreakable": {},
+    "minecraft:enchantable": {
+      "value": 15
+    },
+    "minecraft:attribute_modifiers": [
+      {
+        "type": "minecraft:armor",
+        "id": "minecraft:armor.leggings",
+        "amount": 5,
+        "operation": "add_value",
+        "slot": "legs"
+      },
+      {
+        "type": "minecraft:armor_toughness",
+        "id": "minecraft:armor.leggings",
+        "amount": 1.0,
+        "operation": "add_value",
+        "slot": "legs"
+      },
+      {
+        "type": "minecraft:knockback_resistance",
+        "id": "minecraft:armor.leggings",
+        "amount": 0.05,
+        "operation": "add_value",
+        "slot": "legs"
+      }
+    ],
+    "minecraft:equippable": {
+      "slot": "legs",
+      "equip_sound": "minecraft:item.armor.equip_iron",
+      "asset_id": "sandstorm:space_suit"
+    },
+    "minecraft:tooltip_display": {
+      "hidden_components": [
+        "minecraft:enchantments",
+        "minecraft:unbreakable"
+      ]
+    }
+  }
+}

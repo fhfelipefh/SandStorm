@@ -1,0 +1,33 @@
+{
+  "template": "minecraft:stone",
+  "properties": {
+    "hardness": 0.7,
+    "explosion_resistance": 0.7,
+    "map_color": 23,
+    "sounds": "minecraft:iron_block",
+    "occludes": false
+  },
+  "state_properties": {
+    "shape": {
+      "type": "enum",
+      "values": [
+        "ascending_east",
+        "ascending_north",
+        "ascending_south",
+        "ascending_west",
+        "east_west",
+        "north_east",
+        "north_south",
+        "north_west",
+        "south_east",
+        "south_west"
+      ]
+    }
+  },
+  "default_state": {
+    "shape": "ascending_east"
+  },
+  "collision_shapes": {
+    "default": []
+  }
+}

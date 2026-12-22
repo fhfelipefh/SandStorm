@@ -1,0 +1,21 @@
+{
+  "template": "minecraft:stone",
+  "properties": {
+    "hardness": 5.0,
+    "explosion_resistance": 1200.0,
+    "sounds": "minecraft:netherite_block"
+  },
+  "state_properties": {
+    "axis": {
+      "type": "enum",
+      "values": [
+        "x",
+        "y",
+        "z"
+      ]
+    }
+  },
+  "default_state": {
+    "axis": "x"
+  }
+}

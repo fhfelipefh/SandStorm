@@ -1,0 +1,82 @@
+{
+  "template": "minecraft:stone",
+  "properties": {
+    "hardness": 3.5,
+    "explosion_resistance": 6.0,
+    "map_color": 21,
+    "sounds": "minecraft:anvil",
+    "occludes": false
+  },
+  "state_properties": {
+    "charged": {
+      "type": "boolean"
+    },
+    "facing": {
+      "type": "enum",
+      "values": [
+        "north",
+        "east",
+        "south",
+        "west"
+      ]
+    }
+  },
+  "default_state": {
+    "charged": "true",
+    "facing": "north"
+  },
+  "shapes": {
+    "properties": [
+      "charged"
+    ],
+    "values": {
+      "false": [
+        [
+          0.0625,
+          0.0,
+          0.0625,
+          0.9375,
+          0.5,
+          0.9375
+        ]
+      ]
+    },
+    "default": [
+      [
+        0.0625,
+        0.0,
+        0.0625,
+        0.9375,
+        0.125,
+        0.9375
+      ]
+    ]
+  },
+  "collision_shapes": {
+    "properties": [
+      "charged"
+    ],
+    "values": {
+      "false": [
+        [
+          0.0625,
+          0.0,
+          0.0625,
+          0.9375,
+          0.5,
+          0.9375
+        ]
+      ]
+    },
+    "default": [
+      [
+        0.0625,
+        0.0,
+        0.0625,
+        0.9375,
+        0.125,
+        0.9375
+      ]
+    ]
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "template": "minecraft:chorus_plant",
+  "properties": {
+    "hardness": 2.0,
+    "explosion_resistance": 2.0,
+    "map_color": 23,
+    "sounds": "minecraft:copper_block",
+    "occludes": false
+  },
+  "connects_to": "#sandstorm:pipe_connectors",
+  "thickness": 8.0
+}

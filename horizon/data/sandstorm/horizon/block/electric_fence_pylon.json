@@ -1,0 +1,22 @@
+{
+  "template": "minecraft:stone",
+  "properties": {
+    "hardness": 4.0,
+    "explosion_resistance": 8.0,
+    "map_color": 17,
+    "sounds": "minecraft:netherite_block",
+    "occludes": false
+  },
+  "state_properties": {
+    "connected": {
+      "type": "boolean"
+    },
+    "lit": {
+      "type": "boolean"
+    }
+  },
+  "default_state": {
+    "connected": "false",
+    "lit": "false"
+  }
+}

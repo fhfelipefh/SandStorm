@@ -16,6 +16,7 @@ import net.minecraft.world.Container;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
@@ -39,6 +40,11 @@ public class Printer3DBlockEntity extends BaseMachineBlockEntity {
     protected boolean canProcess() {
         ItemStack in0 = items.get(0);
         ItemStack in1 = items.get(1);
+        Item assembled = assemblyResult(in0, in1);
+        if (assembled != null) {
+            ItemStack out = items.get(2);
+            return out.isEmpty() || (out.is(assembled) && out.getCount() < out.getMaxStackSize());
+        }
         if (in0.is(SandStormItems.SILICON_WAFER)) {
             if (!in1.is(SandStormItems.RAW_SILICON) && !in1.is(SandStormItems.SCRAP_METAL)) {
                 return false;
@@ -110,7 +116,17 @@ public class Printer3DBlockEntity extends BaseMachineBlockEntity {
         }
         ItemStack in0 = items.get(0);
         ItemStack in1 = items.get(1);
-        if (in0.is(SandStormItems.SILICON_WAFER)) {
+        Item assembled = assemblyResult(in0, in1);
+        if (assembled != null) {
+            in0.shrink(1);
+            in1.shrink(1);
+            ItemStack out = items.get(2);
+            if (out.isEmpty()) {
+                items.set(2, new ItemStack(assembled));
+            } else {
+                out.grow(1);
+            }
+        } else if (in0.is(SandStormItems.SILICON_WAFER)) {
             in0.shrink(1);
             in1.shrink(1);
             ItemStack out = items.get(2);
@@ -182,6 +198,28 @@ public class Printer3DBlockEntity extends BaseMachineBlockEntity {
         }
     }
 
+    private static Item assemblyResult(ItemStack base, ItemStack part) {
+        if (base.is(SandStormItems.CIRCUIT_BOARD) && part.is(SandStormItems.SILICON_WAFER)) {
+            return SandStormItems.FIELD_PROBE;
+        }
+        if (base.is(SandStormItems.SILICON_WAFER) && part.is(SandStormItems.ELECTRIC_COMPONENT)) {
+            return SandStormItems.GEOLOGICAL_SCANNER;
+        }
+        if (!base.is(SandStormItems.SCRAP_METAL)) {
+            return null;
+        }
+        if (part.is(SandStormItems.ELECTRIC_COMPONENT)) {
+            return SandStormItems.REPAIR_TOOL;
+        }
+        if (part.is(SandStormItems.SCRAP_METAL)) {
+            return SandStormItems.STRUCTURAL_PLATE;
+        }
+        if (part.is(SandStormItems.SILICON_WAFER)) {
+            return SandStormItems.CIRCUIT_MOUNT;
+        }
+        return part.is(SandStormItems.MINERAL_SALT) ? SandStormItems.PRESSURE_SEAL : null;
+    }
+
     @Override
     protected SoundEvent getProcessSound() {
         return SandStormSoundEvents.PRINTER_3D_CRAFT;
@@ -207,6 +245,10 @@ public class Printer3DBlockEntity extends BaseMachineBlockEntity {
         if (this.isProcessing()) {
             ItemStack in0 = items.get(0);
             ItemStack in1 = items.get(1);
+            Item assembled = assemblyResult(in0, in1);
+            if (assembled != null) {
+                return new ItemStack(assembled);
+            }
             if (in0.is(SandStormItems.TITANIUM_CHITIN_COMPOSITE)) {
                 return new ItemStack(SandStormItems.HYPO_INJECTOR);
             }
@@ -251,10 +293,10 @@ public class Printer3DBlockEntity extends BaseMachineBlockEntity {
     @Override
     public boolean canPlaceItem(int slot, ItemStack stack) {
         if (slot == 0) {
-            return stack.is(SandStormItems.SILICON_WAFER) || stack.is(SandStormItems.CIRCUIT_BOARD) || stack.is(SandStormItems.RAW_SILICON) || stack.is(SandStormItems.TITANIUM_CHITIN_COMPOSITE) || stack.is(Items.GLASS) || stack.is(Items.GLASS_PANE);
+            return stack.is(SandStormItems.SILICON_WAFER) || stack.is(SandStormItems.SCRAP_METAL) || stack.is(SandStormItems.CIRCUIT_BOARD) || stack.is(SandStormItems.RAW_SILICON) || stack.is(SandStormItems.TITANIUM_CHITIN_COMPOSITE) || stack.is(Items.GLASS) || stack.is(Items.GLASS_PANE);
         }
         if (slot == 1) {
-            return stack.is(SandStormItems.RAW_SILICON) || stack.is(SandStormItems.SCRAP_METAL) || stack.is(SandStormItems.NANO_ACTUATOR) || stack.is(SandStormItems.PRESSURE_SEAL) || stack.is(Items.GLASS) || stack.is(Items.GLASS_PANE);
+            return stack.is(SandStormItems.RAW_SILICON) || stack.is(SandStormItems.SCRAP_METAL) || stack.is(SandStormItems.SILICON_WAFER) || stack.is(SandStormItems.ELECTRIC_COMPONENT) || stack.is(SandStormItems.MINERAL_SALT) || stack.is(SandStormItems.NANO_ACTUATOR) || stack.is(SandStormItems.PRESSURE_SEAL) || stack.is(Items.GLASS) || stack.is(Items.GLASS_PANE);
         }
         if (slot == 3) {
             return getFuelEnergy(stack) > 0;

@@ -1,0 +1,10 @@
+{
+  "template": "minecraft:stone",
+  "properties": {
+    "hardness": 1.0,
+    "explosion_resistance": 3.0,
+    "map_color": 17,
+    "sounds": "minecraft:copper_block",
+    "occludes": false
+  }
+}

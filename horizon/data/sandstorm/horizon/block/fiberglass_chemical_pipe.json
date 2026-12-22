@@ -1,0 +1,12 @@
+{
+  "template": "minecraft:chorus_plant",
+  "properties": {
+    "hardness": 1.8,
+    "explosion_resistance": 10.0,
+    "map_color": 21,
+    "sounds": "minecraft:netherite_block",
+    "occludes": false
+  },
+  "connects_to": "#sandstorm:pipe_connectors",
+  "thickness": 8.0
+}

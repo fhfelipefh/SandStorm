@@ -1,0 +1,35 @@
+{
+  "template": "minecraft:stone",
+  "properties": {
+    "hardness": 2.0,
+    "explosion_resistance": 10.0,
+    "map_color": 21,
+    "sounds": "minecraft:iron_block",
+    "requires_tool": true,
+    "occludes": false
+  },
+  "state_properties": {
+    "extended": {
+      "type": "boolean"
+    },
+    "facing": {
+      "type": "enum",
+      "values": [
+        "north",
+        "down",
+        "east",
+        "south",
+        "up",
+        "west"
+      ]
+    },
+    "top_slab": {
+      "type": "boolean"
+    }
+  },
+  "default_state": {
+    "extended": "false",
+    "facing": "north",
+    "top_slab": "false"
+  }
+}

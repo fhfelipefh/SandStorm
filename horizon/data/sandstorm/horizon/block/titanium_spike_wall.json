@@ -1,0 +1,26 @@
+{
+  "template": "minecraft:cobblestone_wall",
+  "properties": {
+    "hardness": 3.5,
+    "explosion_resistance": 6.0,
+    "map_color": 29,
+    "sounds": "minecraft:netherite_block",
+    "occludes": false
+  },
+  "state_properties": {
+    "facing": {
+      "type": "enum",
+      "values": [
+        "north",
+        "down",
+        "east",
+        "south",
+        "up",
+        "west"
+      ]
+    }
+  },
+  "default_state": {
+    "facing": "north"
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "template": "minecraft:stone",
+  "properties": {
+    "hardness": 0.6,
+    "explosion_resistance": 0.6,
+    "map_color": 5,
+    "sounds": "minecraft:glass"
+  }
+}

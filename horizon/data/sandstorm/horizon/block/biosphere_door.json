@@ -1,0 +1,23 @@
+{
+  "template": "minecraft:iron_door",
+  "properties": {
+    "hardness": 1.5,
+    "explosion_resistance": 1.5,
+    "map_color": 18,
+    "sounds": "minecraft:glass",
+    "occludes": false
+  },
+  "state_properties": {
+    "position": {
+      "type": "enum",
+      "values": [
+        "0",
+        "1",
+        "2"
+      ]
+    }
+  },
+  "default_state": {
+    "position": "0"
+  }
+}

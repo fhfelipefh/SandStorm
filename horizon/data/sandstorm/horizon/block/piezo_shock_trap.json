@@ -1,0 +1,42 @@
+{
+  "template": "minecraft:stone",
+  "properties": {
+    "hardness": 2.5,
+    "explosion_resistance": 4.0,
+    "map_color": 23,
+    "sounds": "minecraft:copper_block",
+    "occludes": false
+  },
+  "state_properties": {
+    "charged": {
+      "type": "boolean"
+    }
+  },
+  "default_state": {
+    "charged": "true"
+  },
+  "shapes": {
+    "default": [
+      [
+        0.0625,
+        0.0,
+        0.0625,
+        0.9375,
+        0.125,
+        0.9375
+      ]
+    ]
+  },
+  "collision_shapes": {
+    "default": [
+      [
+        0.0625,
+        0.0,
+        0.0625,
+        0.9375,
+        0.125,
+        0.9375
+      ]
+    ]
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "template": "minecraft:iron_trapdoor",
+  "properties": {
+    "hardness": 3.0,
+    "explosion_resistance": 6.0,
+    "map_color": 29,
+    "sounds": "minecraft:netherite_block",
+    "occludes": false
+  }
+}

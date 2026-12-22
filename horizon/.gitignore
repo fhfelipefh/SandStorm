@@ -1,0 +1,8 @@
+/target/
+/.horizon/
+/assets/
+/data/minecraft/
+/data/c/
+/data/sandstorm/*
+!/data/sandstorm/horizon/
+/Cargo.lock

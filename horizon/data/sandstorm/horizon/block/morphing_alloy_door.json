@@ -1,0 +1,6 @@
+{
+  "template": "minecraft:iron_door",
+  "properties": {
+    "occludes": false
+  }
+}

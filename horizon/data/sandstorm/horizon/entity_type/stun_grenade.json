@@ -1,0 +1,5 @@
+{
+  "template": "minecraft:snowball",
+  "item": "sandstorm:stun_grenade",
+  "damage": 0.0
+}

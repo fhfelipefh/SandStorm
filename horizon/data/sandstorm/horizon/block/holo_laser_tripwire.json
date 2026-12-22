@@ -1,0 +1,142 @@
+{
+  "template": "minecraft:stone",
+  "properties": {
+    "hardness": 1.5,
+    "explosion_resistance": 3.0,
+    "map_color": 28,
+    "sounds": "minecraft:copper_block",
+    "occludes": false
+  },
+  "state_properties": {
+    "facing": {
+      "type": "enum",
+      "values": [
+        "north",
+        "east",
+        "south",
+        "west"
+      ]
+    },
+    "powered": {
+      "type": "boolean"
+    }
+  },
+  "default_state": {
+    "facing": "north",
+    "powered": "false"
+  },
+  "shapes": {
+    "properties": [
+      "facing"
+    ],
+    "values": {
+      "north": [
+        [
+          0.3125,
+          0.25,
+          0.75,
+          0.6875,
+          0.75,
+          1.0
+        ]
+      ],
+      "south": [
+        [
+          0.3125,
+          0.25,
+          0.0,
+          0.6875,
+          0.75,
+          0.25
+        ]
+      ],
+      "west": [
+        [
+          0.75,
+          0.25,
+          0.3125,
+          1.0,
+          0.75,
+          0.6875
+        ]
+      ],
+      "east": [
+        [
+          0.0,
+          0.25,
+          0.3125,
+          0.25,
+          0.75,
+          0.6875
+        ]
+      ]
+    },
+    "default": [
+      [
+        0.3125,
+        0.25,
+        0.75,
+        0.6875,
+        0.75,
+        1.0
+      ]
+    ]
+  },
+  "collision_shapes": {
+    "properties": [
+      "facing"
+    ],
+    "values": {
+      "north": [
+        [
+          0.3125,
+          0.25,
+          0.75,
+          0.6875,
+          0.75,
+          1.0
+        ]
+      ],
+      "south": [
+        [
+          0.3125,
+          0.25,
+          0.0,
+          0.6875,
+          0.75,
+          0.25
+        ]
+      ],
+      "west": [
+        [
+          0.75,
+          0.25,
+          0.3125,
+          1.0,
+          0.75,
+          0.6875
+        ]
+      ],
+      "east": [
+        [
+          0.0,
+          0.25,
+          0.3125,
+          0.25,
+          0.75,
+          0.6875
+        ]
+      ]
+    },
+    "default": [
+      [
+        0.3125,
+        0.25,
+        0.75,
+        0.6875,
+        0.75,
+        1.0
+      ]
+    ]
+  }
+}

@@ -1,0 +1,5 @@
+{
+  "template": "minecraft:snowball",
+  "item": "sandstorm:paralytic_toxin_dart",
+  "damage": 0.0
+}

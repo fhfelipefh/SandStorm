@@ -1,0 +1,26 @@
+{
+  "template": "minecraft:stone",
+  "properties": {
+    "hardness": 0.6,
+    "explosion_resistance": 0.6,
+    "map_color": 25,
+    "sounds": "minecraft:mud"
+  },
+  "state_properties": {
+    "drains": {
+      "type": "enum",
+      "values": [
+        "0",
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6"
+      ]
+    }
+  },
+  "default_state": {
+    "drains": "0"
+  }
+}
