@@ -123,6 +123,11 @@ impl BlockEntityPart for MachinePart {
                 }
                 let produced = Identifier::parse(recipe.output.item).ok().and_then(|id| host.item_key(&id));
                 deliver_output(&mut fields.items[config.output], produced, recipe.output.count);
+                match config.name {
+                    "printer_3d" => process_sound(host, event.pos, "sandstorm:block.printer_3d.craft", 1.1),
+                    "nanite_fabricator" => process_sound(host, event.pos, "sandstorm:block.nanite_fabricator.activate", 1.2),
+                    _ => {}
+                }
             }
         }
 
@@ -136,6 +141,12 @@ impl BlockEntityPart for MachinePart {
                 crate::block_interact::set_property(host, level, event.pos, "lit", lit);
             }
         }
+    }
+}
+
+fn process_sound(host: &mut dyn ServerHost, pos: [i32; 3], sound: &str, pitch: f32) {
+    if let Some(level) = crate::proc_common::level_in_place(host) {
+        crate::item_fx::block_sound(host, level, pos, sound, 0.85, pitch);
     }
 }
 
@@ -388,6 +399,7 @@ impl BlockEntityPart for DesalinationPart {
                 deliver_output(&mut fields.items[desal::WATER_OUTPUT_SLOT], water_key, 1);
                 deliver_output(&mut fields.items[desal::SALT_OUTPUT_SLOT], salt_key, desal::SALT_PER_CYCLE);
                 tanks.finish_cycle();
+                process_sound(host, event.pos, "sandstorm:block.desalination_filter.process", 1.0);
                 if filtered {
                     wear(host, &mut fields.items[desal::CARTRIDGE_SLOT]);
                 }

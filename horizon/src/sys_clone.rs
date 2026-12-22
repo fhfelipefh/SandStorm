@@ -465,6 +465,7 @@ fn tend(host: &mut dyn ServerHost, level: LevelRef, pos: [i32; 3]) {
             .filter_map(|id| host.effect_key(id))
             .filter(|key| living.effects(host).unwrap_or_default().iter().any(|effect| effect.id == *key))
             .collect();
+        let ailments_present = ailments.clone();
         if !ailments.is_empty() && current.heal(3, 500) {
             for effect in ailments {
                 living.remove_effect(host, effect);
@@ -479,6 +480,10 @@ fn tend(host: &mut dyn ServerHost, level: LevelRef, pos: [i32; 3]) {
             util::action_bar(host, player.uuid(), util::key("message.sandstorm.pod_bio_cleansed"));
         } else if healed {
             util::action_bar(host, player.uuid(), util::key("message.sandstorm.pod_bio_healing"));
+        } else {
+            let needy = !ailments_present.is_empty() || living.health(host).is_some_and(|health| health < 20.0);
+            let status = if needy { "pod_bio_depleted" } else { "pod_bio_stable" };
+            util::action_bar(host, player.uuid(), util::key(&format!("message.sandstorm.{status}")));
         }
     }
 }

@@ -464,7 +464,7 @@ fn vulture(host: &mut dyn ServerHost, actor: &Actor, memory: &mut Memory) {
                 effect(host, attacker, "minecraft:slowness", 40, 0);
                 memory.set("cooldown", 18);
                 actor.entity.set_velocity(host, [0.0, 0.45, 0.0]);
-                sound(host, actor.level, "sandstorm:scavenger_vulture_screech", actor.pos, 1.2, 1.2);
+                sound(host, actor.level, "sandstorm:entity.scavenger_vulture.screech", actor.pos, 1.2, 1.2);
             }
         } else if actor.pos.distance_to(at) > 48.0 {
             actor.entity.teleport_to(host, [at.x, at.y + 10.0, at.z], None);
@@ -480,7 +480,7 @@ fn vulture(host: &mut dyn ServerHost, actor: &Actor, memory: &mut Memory) {
     if struck && state != 3 {
         state = 3;
         memory.set("timer", 0);
-        sound(host, actor.level, "sandstorm:scavenger_vulture_flee", actor.pos, 1.0, 1.1);
+        sound(host, actor.level, "sandstorm:entity.scavenger_vulture.flee", actor.pos, 1.0, 1.1);
     }
     let timer = memory.int("timer") + 1;
     memory.set("timer", timer);
@@ -498,7 +498,7 @@ fn vulture(host: &mut dyn ServerHost, actor: &Actor, memory: &mut Memory) {
                 particles(host, actor.level, "minecraft:electric_spark", home, Vec3::new(0.3, 0.2, 0.3), 0.05, 6);
             }
             if timer % 30 == 0 {
-                sound(host, actor.level, "sandstorm:scavenger_vulture_tear", actor.pos, 0.9, 1.1);
+                sound(host, actor.level, "sandstorm:entity.scavenger_vulture.tear", actor.pos, 0.9, 1.1);
             }
             if timer >= 900 {
                 state = 3;
@@ -515,7 +515,7 @@ fn vulture(host: &mut dyn ServerHost, actor: &Actor, memory: &mut Memory) {
         _ => {
             fly_to(host, actor, orbit_point(home, angle, 28.0, 36.0), 1.0);
             if timer % 160 == 0 {
-                sound(host, actor.level, "sandstorm:scavenger_vulture_screech", actor.pos, 1.2, 1.0);
+                sound(host, actor.level, "sandstorm:entity.scavenger_vulture.screech", actor.pos, 1.2, 1.0);
             }
             if timer >= 1800 {
                 state = 1;

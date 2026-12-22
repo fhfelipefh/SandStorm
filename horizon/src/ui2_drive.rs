@@ -1,5 +1,5 @@
 use crate::sys_storage::DRIVE_SLOTS;
-use crate::ui2_canvas::{CYAN, Canvas, panel_screen, tr};
+use crate::ui2_canvas::{CYAN, Canvas, panel_screen, tr, trf};
 use crate::ui2_views::View;
 use crate::ui_layout::join;
 use mod_api::{ClientHost, Screen};
@@ -54,7 +54,8 @@ impl View for DriveView {
         }
         let stored = grouped(join(data, DRIVE_SLOTS));
         let capacity = grouped(join(data, DRIVE_SLOTS + 2));
-        canvas.centered(&format!("Total: {stored} / {capacity}"), [88.0, 60.0], 160.0, CYAN);
+        let total = trf(host, "gui.sandstorm.hz.drive.total", &[stored, capacity]);
+        canvas.centered(&total, [88.0, 60.0], 160.0, CYAN);
         canvas.fit(&tr(host, "container.sandstorm.quantum_disk_drive"), [8.0, 4.0], 160.0, CYAN);
         canvas.fit(&tr(host, "container.inventory"), [8.0, 72.0], 160.0, 0xFF90_A4AE);
     }

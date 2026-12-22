@@ -1,3 +1,4 @@
+use crate::proc_common::{HudLine, hud_line};
 use crate::proc_common::{
     ItemSet, Machine, center, fits, item_id, level_in_place, offset, particles, put, read_int, read_int_or,
     read_tank, set_state, shrink, sound, write_int, write_tank,
@@ -101,21 +102,27 @@ impl Machine for AmnioticIncubator {
         }
     }
 
-    fn hud(&self, data: &[i32]) -> Vec<String> {
+    fn hud(&self, data: &[i32]) -> Vec<HudLine> {
         let value = |index: usize| data.get(index).copied().unwrap_or(0);
         let species = SPECIES.get(value(4) as usize).copied().unwrap_or("cow");
+        let mode = match (value(5) != 0, value(7) != 0) {
+            (true, true) => "auto_on",
+            (true, false) => "auto_off",
+            (false, true) => "manual_on",
+            (false, false) => "manual_off",
+        };
         vec![
-            format!("FE {}k", value(0)),
-            format!("Agua {}", value(1)),
-            format!("Biomassa {}", value(2)),
-            format!("Ciclo {}%", value(3)),
-            format!("{species} x{}", value(6)),
-            format!("{} {}", if value(5) != 0 { "Auto" } else { "Manual" }, if value(7) != 0 { "ativo" } else { "parado" }),
+            hud_line("energy_k", vec![(value(0)).to_string()]),
+            hud_line("water", vec![(value(1)).to_string()]),
+            hud_line("biomass", vec![(value(2)).to_string()]),
+            hud_line("cycle", vec![(value(3)).to_string()]),
+            hud_line("species", vec![format!("@entity.minecraft.{species}"), value(6).to_string()]),
+            hud_line(mode, Vec::new()),
         ]
     }
 
     fn buttons(&self) -> &'static [&'static str] {
-        &["Especie", "Auto", "Cota", "Incubar"]
+        &["button_species", "button_auto", "button_quota", "button_incubate"]
     }
 
     fn press(&self, button: usize, fields: &mut Fields) {

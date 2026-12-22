@@ -1,3 +1,4 @@
+use crate::proc_common::{HudLine, hud_line};
 use crate::machine::MachineState;
 use crate::proc_common::{
     Machine, NEIGHBORS, block_id, center, count, fits, item_id, key_of, level_in_place, offset, particles, put, read_int,
@@ -143,19 +144,24 @@ impl Machine for SandSuctionQuarry {
         Some(false)
     }
 
-    fn hud(&self, data: &[i32]) -> Vec<String> {
+    fn hud(&self, data: &[i32]) -> Vec<HudLine> {
         let value = |index: usize| data.get(index).copied().unwrap_or(0);
         let status = match value(2) {
-            1 => "Sugando",
-            2 => "Saida cheia",
-            3 => "Concluido",
-            _ => "Parado",
+            1 => "sucking",
+            2 => "output_full",
+            3 => "done",
+            _ => "idle",
         };
-        vec![format!("FE {}k", value(0)), format!("Raio {}", value(1)), status.to_owned(), format!("Total {}", value(3))]
+        vec![
+            hud_line("energy_k", vec![(value(0)).to_string()]),
+            hud_line("radius", vec![(value(1)).to_string()]),
+            hud_line(status, Vec::new()),
+            hud_line("total", vec![(value(3)).to_string()]),
+        ]
     }
 
     fn buttons(&self) -> &'static [&'static str] {
-        &["Raio -1", "Raio +1", "Raio -8", "Raio +8", "Pausar", "Reiniciar"]
+        &["radius_down", "radius_up", "radius_down8", "radius_up8", "pause", "restart"]
     }
 
     fn press(&self, button: usize, fields: &mut Fields) {
@@ -314,9 +320,13 @@ impl Machine for DeepCoreDrill {
         Some(slot == 0 && self.bucket.contains(item))
     }
 
-    fn hud(&self, data: &[i32]) -> Vec<String> {
+    fn hud(&self, data: &[i32]) -> Vec<HudLine> {
         let value = |index: usize| data.get(index).copied().unwrap_or(0);
-        vec![format!("FE {}k", value(0)), format!("Fluido {}", value(1)), format!("Ciclo {}%", value(2) * 100 / DRILL_CYCLE)]
+        vec![
+            hud_line("energy_k", vec![(value(0)).to_string()]),
+            hud_line("fluid", vec![(value(1)).to_string()]),
+            hud_line("cycle", vec![(value(2) * 100 / DRILL_CYCLE).to_string()]),
+        ]
     }
 
     fn tick(&self, host: &mut dyn ServerHost, pos: [i32; 3], fields: &mut Fields) {

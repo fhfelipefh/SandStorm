@@ -573,6 +573,9 @@ impl EnergyPart {
         let active = tick.primary_charge() > 0;
         if active {
             tick.publish(Source::Relay { rate: RELAY_RATE });
+            if tick.now % 200 == 0 {
+                tick.sound(host, "sandstorm:block.wpt_relay.hum", 0.15, 1.0);
+            }
             if tick.now % 10 == 0 {
                 tick.particles(host, self.effects.spark, 0.95, 2);
             }

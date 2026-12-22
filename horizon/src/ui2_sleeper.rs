@@ -55,7 +55,7 @@ fn lightning(canvas: &mut Canvas<'_>, [x, y]: [f32; 2]) {
     canvas.fill([x + 1.0, y + 10.0, 1.0, 2.0], white);
 }
 
-fn monitor(canvas: &mut Canvas<'_>, clone: bool) {
+fn monitor(canvas: &mut Canvas<'_>, clone: bool, state: &str) {
     canvas.fill([54.0, 19.0, 92.0, 77.0], 0xEE08_0D14);
     canvas.outline([53.0, 18.0, 94.0, 79.0], LINE);
     canvas.fill([58.0, 23.0, 84.0, 22.0], 0xF003_120A);
@@ -79,7 +79,7 @@ fn monitor(canvas: &mut Canvas<'_>, clone: bool) {
     let led = if clone { 0xFF00_E676 } else { 0xFFFF_B300 };
     canvas.fill([62.0, 53.0, 4.0, 4.0], led);
     canvas.fill([63.0, 54.0, 2.0, 2.0], 0xFFFF_FFFF);
-    canvas.text(if clone { "CLONE 100%" } else { "DISPONÍVEL" }, [70.0, 51.0], led);
+    canvas.text(state, [70.0, 51.0], led);
 }
 
 fn meter(canvas: &mut Canvas<'_>, rect: [f32; 4], filled: (i64, i64), color: u32, label: &str) {
@@ -117,7 +117,9 @@ impl View for SleeperView {
         canvas.fill([25.0, 99.0, 166.0, 1.0], 0x4400_E5FF);
         canvas.fit(&tr(host, "container.sandstorm.quantum_sleeper_pod"), [8.0, 5.0], 200.0, CYAN);
         canvas.fit(&tr(host, "container.inventory"), [27.0, 124.0], 162.0, MUTED);
-        monitor(canvas, clone);
+        let ready = clone;
+        let state = if ready { "clone_ready" } else { "available" };
+        monitor(canvas, ready, &tr(host, &format!("gui.sandstorm.hz.sleeper.{state}")));
         let (key, border, back) = if clone {
             ("gui.sandstorm.quantum_sleeper.ego_cast", CYAN, 0xDD00_4D40)
         } else {
@@ -153,7 +155,7 @@ impl View for SleeperView {
                 tr(host, &key("nutrients_desc2")),
             ]
         } else if contains(SUPPLIES, at) {
-            vec!["Suprimentos de Emergência do Clone".to_owned()]
+            vec![tr(host, "gui.sandstorm.hz.sleeper.supplies")]
         } else {
             Vec::new()
         }

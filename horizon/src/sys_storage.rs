@@ -70,6 +70,14 @@ fn custom_data(cartridge: &ItemStack) -> Option<Compound> {
     cartridge.components().and_then(|all| util::child(all.as_nbt(), CUSTOM_DATA))
 }
 
+pub fn totals(cartridge: &ItemStack) -> (i64, usize) {
+    let Some(data) = custom_data(cartridge) else { return (0, 0) };
+    util::compounds(&data, STORED_ITEMS)
+        .map(|entry| util::long(entry, "stored_count"))
+        .filter(|count| *count > 0)
+        .fold((0, 0), |(total, types), count| (total + count, types + 1))
+}
+
 fn stored(host: &dyn ServerHost, cartridge: &ItemStack) -> Vec<(ItemStack, i64)> {
     let Some(data) = custom_data(cartridge) else { return Vec::new() };
     util::compounds(&data, STORED_ITEMS)

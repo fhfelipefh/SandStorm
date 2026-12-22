@@ -211,14 +211,14 @@ fn hold_still(host: &mut dyn ServerHost, worm: &Worm) {
 fn submerge(host: &mut dyn ServerHost, worm: &Worm, memory: &mut Memory) {
     memory.set("state", SandwormState::Submerging.ordinal().into());
     memory.set("submerge", 35);
-    sound(host, worm.level, "sandstorm:sandworm_rumble", worm.pos, 1.5, 0.75);
+    sound(host, worm.level, "sandstorm:entity.sandworm.rumble", worm.pos, 1.5, 0.75);
     sand_burst(host, worm.level, Vec3::new(worm.pos.x, worm.pos.y + 0.5, worm.pos.z), Vec3::new(1.5, 0.8, 1.5), 0.15, 50);
 }
 
 fn shockwave(host: &mut dyn ServerHost, worm: &Worm) {
     let scale = worm.scale;
     let pitch = (0.85 / scale).max(0.4) as f32;
-    sound(host, worm.level, "sandstorm:sandworm_emerge", worm.pos, 2.0, pitch);
+    sound(host, worm.level, "sandstorm:entity.sandworm.emerge", worm.pos, 2.0, pitch);
     let spread = Vec3::new(3.5 * scale, 2.0 * scale, 3.5 * scale);
     sand_burst(host, worm.level, Vec3::new(worm.pos.x, worm.pos.y + 0.5, worm.pos.z), spread, 0.45, (140.0 * scale) as i32);
     particles(host, worm.level, "minecraft:gust_emitter_large", worm.pos, Vec3::ZERO, 0.0, 2);
@@ -237,7 +237,7 @@ fn shockwave(host: &mut dyn ServerHost, worm: &Worm) {
 
 fn bite_impact(host: &mut dyn ServerHost, worm: &Worm, center: Vec3, yaw: f32) {
     let scale = worm.scale;
-    sound(host, worm.level, "sandstorm:sandworm_attack", center, 2.2, (0.8 / scale).max(0.4) as f32);
+    sound(host, worm.level, "sandstorm:entity.sandworm.attack", center, 2.2, (0.8 / scale).max(0.4) as f32);
     sand_burst(host, worm.level, Vec3::new(center.x, center.y + 0.5, center.z), Vec3::new(2.2 * scale, 1.2 * scale, 2.2 * scale), 0.35, (90.0 * scale) as i32);
     particles(host, worm.level, "minecraft:gust_emitter_large", center, Vec3::ZERO, 0.0, 2);
     particles(host, worm.level, "minecraft:explosion", center, Vec3::new(scale, 0.5, scale), 0.0, (3.0 * scale) as i32);
@@ -422,7 +422,7 @@ pub fn tick(host: &mut dyn ServerHost, species: Species, entity: EntityRef, mob:
                         particles(host, level, "minecraft:poof", pos, Vec3::new(0.5, 0.2, 0.5), 0.02, 2);
                     }
                     if tick % 50 == 0 {
-                        sound(host, level, "sandstorm:sandworm_rumble", pos, 1.4, 0.7);
+                        sound(host, level, "sandstorm:entity.sandworm.rumble", pos, 1.4, 0.7);
                     }
                 }
             }
@@ -453,7 +453,7 @@ pub fn tick(host: &mut dyn ServerHost, species: Species, entity: EntityRef, mob:
                         memory.set("bite", 28);
                         memory.set_point("strike", position(host, victim).unwrap_or(at));
                         memory.set("attack", 40);
-                        sound(host, level, "sandstorm:sandworm_rumble", pos, 1.8, 0.85);
+                        sound(host, level, "sandstorm:entity.sandworm.rumble", pos, 1.8, 0.85);
                     }
                 }
                 memory.countdown("surface");

@@ -163,7 +163,7 @@ impl Machine for ElectricArcFurnace {
         (slot == ARC_OUTPUT).then_some(false)
     }
 
-    fn hud(&self, data: &[i32]) -> Vec<String> {
+    fn hud(&self, data: &[i32]) -> Vec<crate::proc_common::HudLine> {
         crate::proc_machines::power_hud(data)
     }
 

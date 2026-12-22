@@ -22,7 +22,7 @@ pub trait Machine: Send + Sync + 'static {
         None
     }
 
-    fn hud(&self, _data: &[i32]) -> Vec<String> {
+    fn hud(&self, _data: &[i32]) -> Vec<HudLine> {
         Vec::new()
     }
 
@@ -105,12 +105,12 @@ impl BlockEntityPart for ProcPart {
         }
         let [x, y] = event.origin;
         for (line, text) in self.machine.hud(event.data).iter().enumerate() {
-            event.draw.text(text, [x + HUD_X, y + 4.0 + line as f32 * HUD_LINE], 0xFFFF_FFFF, true);
+            event.draw.text(&hud_text(host, text), [x + HUD_X, y + 4.0 + line as f32 * HUD_LINE], 0xFFFF_FFFF, true);
         }
         for (index, label) in self.machine.buttons().iter().enumerate() {
             let top = y + BUTTON_TOP + index as f32 * (BUTTON_HEIGHT + 2.0);
             event.draw.fill([x + HUD_X, top, BUTTON_WIDTH, BUTTON_HEIGHT], 0xC020_2020);
-            event.draw.text(label, [x + HUD_X + 3.0, top + 2.0], 0xFFFF_FFFF, false);
+            event.draw.text(&hud_text(host, &hud_line(label, Vec::new())), [x + HUD_X + 3.0, top + 2.0], 0xFFFF_FFFF, false);
         }
     }
 
@@ -229,6 +229,23 @@ pub const NEIGHBORS: [([i32; 3], Direction); 6] = [
     ([-1, 0, 0], Direction::West),
     ([1, 0, 0], Direction::East),
 ];
+
+pub type HudLine = (&'static str, Vec<String>);
+
+pub fn hud_line(key: &'static str, args: Vec<String>) -> HudLine {
+    (key, args)
+}
+
+fn hud_text(host: &dyn mod_api::ClientHost, (key, args): &HudLine) -> String {
+    let args: Vec<String> = args
+        .iter()
+        .map(|arg| match arg.strip_prefix('@') {
+            Some(translated) => crate::ui2_canvas::tr(host, translated),
+            None => arg.clone(),
+        })
+        .collect();
+    crate::ui2_canvas::trf(host, &format!("gui.sandstorm.hz.hud.{key}"), &args)
+}
 
 pub fn level_in_place(host: &dyn Host) -> Option<LevelRef> {
     DIMENSIONS.iter().filter_map(|dimension| host.level(dimension)).find(|level| level.in_place(host))

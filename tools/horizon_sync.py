@@ -967,12 +967,143 @@ def write_entity_sizes(names):
     (HZ / "src" / "entity_sizes.rs").write_text(text, encoding="utf-8", newline="\n")
 
 
+TOOLTIP_COLORS = {
+    "BLACK": "000000", "DARK_BLUE": "0000AA", "DARK_GREEN": "00AA00", "DARK_AQUA": "00AAAA",
+    "DARK_RED": "AA0000", "DARK_PURPLE": "AA00AA", "GOLD": "FFAA00", "GRAY": "AAAAAA",
+    "DARK_GRAY": "555555", "BLUE": "5555FF", "GREEN": "55FF55", "AQUA": "55FFFF", "RED": "FF5555",
+    "LIGHT_PURPLE": "FF55FF", "YELLOW": "FFFF55", "WHITE": "FFFFFF",
+}
+TOOLTIP_DYNAMIC = ("portable_energy_pack", "energized_vibro_blade", "synaptic_cartridge")
+
+
+def enum_first_strings(path, enum_name):
+    text = path.read_text(encoding="utf-8")
+    body = text[text.index(f"enum {enum_name}"):]
+    return dict(re.findall(r'^\s+([A-Z_]+)\("([^"]*)"', body, re.M))
+
+
+def known_keys():
+    return set(json.loads((RES / "assets" / NS / "lang" / "en_us.json").read_text(encoding="utf-8")))
+
+
+def tooltip_line(key, args=(), color="WHITE"):
+    rust_args = ", ".join(json.dumps(a) for a in args)
+    value = TOOLTIP_COLORS.get(color)
+    packed = f"0xFF{value}" if value else "u32::MAX"
+    return f"({json.dumps(key)}, &[{rust_args}], {packed})"
+
+
+def static_tooltip(cls):
+    path = JAVA / "item" / f"{cls}.java"
+    if not path.exists():
+        return []
+    text = path.read_text(encoding="utf-8")
+    at = text.find("void appendHoverText")
+    if at < 0:
+        return []
+    constants = dict(re.findall(r"static final (?:int|long|float|double)\s+([A-Z_]+)\s*=\s*([0-9]+|[A-Z_]+)", text))
+    constants = {name: constants.get(value, value) for name, value in constants.items()}
+    lines = []
+    pattern = r'translatable\("((?:tooltip|item)\.sandstorm\.[\w.]+)"(?:,\s*(?:\(int\)\s*)?([A-Z_]+))?\)(?:\s*\.withStyle\(ChatFormatting\.([A-Z_]+))?'
+    for key, arg, color in re.findall(pattern, text[at:]):
+        lines.append(tooltip_line(key, [constants.get(arg, "?" + arg)] if arg else [], color or "WHITE"))
+    return lines
+
+
+def enum_tooltip(name, info):
+    cls, body = info["class"], info["body"]
+    if cls == "CyborgUpgradeItem":
+        colors = {"acid_chitin_plating": ("GREEN", "DARK_GREEN"), "cryo_trehalose_cell": ("AQUA", "DARK_AQUA"),
+                  "long_range_lidar_lens": ("YELLOW", "GOLD"), "piezo_hover_thruster": ("LIGHT_PURPLE", "DARK_PURPLE"),
+                  "subdermal_tremor_sensor": ("GOLD", "YELLOW")}.get(name, ("GRAY", "GRAY"))
+        return [tooltip_line("tooltip.sandstorm.cyborg_upgrade.category", color="DARK_GRAY"),
+                tooltip_line(f"tooltip.sandstorm.{name}.desc1", color=colors[0]),
+                tooltip_line(f"tooltip.sandstorm.{name}.desc2", color=colors[1]),
+                tooltip_line("tooltip.sandstorm.cyborg_upgrade.instruction", color="GRAY")]
+    if cls == "MolecularUpgradeItem":
+        constant = re.search(r"UpgradeType\.([A-Z_]+)", body).group(1)
+        source = (JAVA / "item" / f"{cls}.java").read_text(encoding="utf-8")
+        ident, category = re.search(rf'\b{constant}\("([^"]*)",\s*Category\.([A-Z]+)', source).groups()
+        base = f"tooltip.sandstorm.molecular_upgrade"
+        return [tooltip_line(f"{base}.header", color="AQUA"),
+                tooltip_line(f"{base}.category.{category.lower()}", color="DARK_AQUA"),
+                tooltip_line(f"{base}.{ident}.desc1", color="GRAY"),
+                tooltip_line(f"{base}.{ident}.desc2", color="GRAY"),
+                tooltip_line(f"{base}.{ident}.effect", color="GREEN")]
+    if cls == "PharmacologicalStimItem":
+        constant = re.search(r"StimType\.([A-Z_]+)", body).group(1)
+        ident = enum_first_strings(JAVA / "item" / f"{cls}.java", "StimType")[constant]
+        return [tooltip_line("tooltip.sandstorm.stim.pharma_header", color="AQUA"),
+                tooltip_line(f"tooltip.sandstorm.stim.{ident}.desc1", color="GRAY"),
+                tooltip_line(f"tooltip.sandstorm.stim.{ident}.desc2", color="GRAY"),
+                tooltip_line(f"tooltip.sandstorm.stim.{ident}.effect", color="GREEN")]
+    if cls == "BiosphereCartridgeItem":
+        constant = re.search(r"BiosphereType\.([A-Z_]+)", body).group(1)
+        ident = enum_first_strings(JAVA / "world" / "biosphere" / "BiosphereType.java", "BiosphereType")[constant]
+        return [tooltip_line("tooltip.sandstorm.biosphere_cartridge.type", [f"@biosphere.sandstorm.{ident}"], "AQUA"),
+                tooltip_line(f"tooltip.sandstorm.biosphere_cartridge.desc.{ident}", color="GRAY")]
+    if cls == "CyberSteedUpgradeItem":
+        return [tooltip_line(f"item.sandstorm.{name}.desc"), tooltip_line("item.sandstorm.steed_upgrade.hint")]
+    if cls == "ExoSuitChipItem":
+        return [tooltip_line(f"tooltip.sandstorm.{name}")]
+    if cls == "SpaceFoodItem":
+        key = {"THERMAL_PASTE": "thermal_nutrient_paste", "ELECTROLYTE_JUICE": "electrolyte_juice",
+               "CRYO_RATION": "cryo_glazed_ration", "FEAST": "hydroponic_feast"}
+        constant = re.search(r"FoodType\.([A-Z_]+)", body)
+        return [tooltip_line(f"tooltip.sandstorm.{key[constant.group(1)]}")] if constant and constant.group(1) in key else []
+    if cls == "RappelWinchItem":
+        if name.startswith("glowing"):
+            return [tooltip_line("tooltip.sandstorm.glowing_rappel_winch_desc")]
+        return [tooltip_line("tooltip.sandstorm.rappel_winch_desc"), tooltip_line("tooltip.sandstorm.rappel_winch_usage")]
+    return static_tooltip(cls)
+
+
+def technical_specs(known):
+    source = (JAVA / "technical" / "TechnicalSpecificationRegistry.java").read_text(encoding="utf-8")
+    specs = {}
+    for match in re.finditer(r"register\(SandStorm(?:Blocks|Items)\.([A-Z0-9_]+),(.*?)\.build\(\)\)", source, re.S):
+        name = match.group(1).lower()
+        if name not in known:
+            print("  technical spec without item", name)
+            continue
+        lines = []
+        for key, rest in re.findall(r'translatable\("([\w.]+)"((?:,\s*[^,()]+)*)\)', match.group(2)):
+            args = [a.strip().strip('"') for a in rest.split(",") if a.strip()]
+            lines.append(tooltip_line(key, args, "WHITE" if False else ""))
+        specs[name] = lines
+    return specs
+
+
+def write_tooltips():
+    items = parse_items()
+    known = set(items) | set(parse_blocks())
+    descriptions = {}
+    for name, info in items.items():
+        if name not in TOOLTIP_DYNAMIC:
+            keys = known_keys()
+            lines = [line for line in enum_tooltip(name, info) if json.loads(line[1:line.index(", &[")]) in keys]
+            if lines:
+                descriptions[name] = lines
+    for name in ("sonic_wall_emitter", "exclusion_beacon"):
+        descriptions[name] = [tooltip_line(f"tooltip.sandstorm.{name}_desc1", color="GRAY"),
+                              tooltip_line(f"tooltip.sandstorm.{name}_desc2", color="AQUA")]
+    out = ["pub type Line = (&'static str, &'static [&'static str], u32);", ""]
+    for const, table in (("DESCRIPTIONS", descriptions), ("SPECS", technical_specs(known))):
+        out.append(f"pub const {const}: &[(&str, &[Line])] = &[")
+        for name, lines in sorted(table.items()):
+            out.append(f'    ("{name}", &[{", ".join(lines)}]),')
+        out.append("];")
+        out.append("")
+    (HZ / "src" / "tooltips_data.rs").write_text("\n".join(out), encoding="utf-8", newline="\n")
+
+
 def main():
     blocks, items, skipped = generate()
     sync_resources()
     recipes = parse_machine_recipes()
     write_recipes_rust(recipes)
     write_vanilla_recipes()
+    write_tooltips()
     names = declared_ids()
     write_creative_tab(names)
     write_entity_sizes(set(names["entity_type"]))

@@ -60,7 +60,11 @@ fn launch(host: &mut dyn ServerHost, item: &str, shot: Shot, user: u128, hand: H
     if host.spawn_projectile_from_rotation(living, &kind, stack, 0.0, shot.power, shot.inaccuracy).is_none() {
         return InteractionResult::Fail;
     }
-    sound(host, level, "minecraft:entity.splash_potion.throw", pos, 0.6, 0.8);
+    let throw = match item {
+        "sandstorm:fiberglass_spear" => "sandstorm:item.fiberglass_spear.throw",
+        _ => "minecraft:entity.splash_potion.throw",
+    };
+    sound(host, level, throw, pos, 0.6, 0.8);
     spend(host, player, hand, stack);
     if shot.cooldown > 0 {
         player.set_item_cooldown(host, item, shot.cooldown);
@@ -176,7 +180,7 @@ pub fn on_impact(host: &mut dyn ServerHost, event: &mut ProjectileImpactEvent<'_
                 hurt(host, victim, "minecraft:thrown", 24.0, owner);
                 particles(host, level, "minecraft:crit", at, Vec3::new(0.3, 0.3, 0.3), 0.2, 20);
             }
-            sound(host, level, "sandstorm:fiberglass_spear_shatter", at, 1.2, 1.1);
+            sound(host, level, "sandstorm:item.fiberglass_spear.shatter", at, 1.2, 1.1);
         }
         "sandstorm:nutrient_bomb" => {
             sound(host, level, "minecraft:entity.splash_potion.break", at, 1.0, 1.2);

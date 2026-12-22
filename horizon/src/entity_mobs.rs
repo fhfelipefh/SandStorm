@@ -205,6 +205,8 @@ pub fn on_tick(host: &mut dyn ServerHost, kind: &str, id: u32) {
 
 fn tick(host: &mut dyn ServerHost, species: Species, entity: EntityRef) {
     let Some(mut memory) = load(host, entity) else { return };
+    let deactivated = memory.flag("deactivated");
+    crate::entity_voices::tick(host, &species.id(), entity.id(), deactivated);
     let Some(mob) = host.mob(entity) else { return };
     let Some(level) = entity.level(host) else { return };
     let Some(pos) = position(host, entity) else { return };
@@ -290,6 +292,8 @@ pub fn on_incoming_damage(event: &mut LivingIncomingDamageEvent<'_>) -> bool {
 pub fn on_death(host: &mut dyn ServerHost, event: &mut LivingDeathEvent<'_>) {
     let Some(species) = Species::from_id(event.kind) else { return };
     let Some(entity) = host.entity(event.entity) else { return };
+    let deactivated = load(host, entity).is_some_and(|memory| memory.flag("deactivated"));
+    crate::entity_voices::death(host, event.kind, entity, entity.id(), deactivated);
     if ent2_workers::is_cyborg(species) {
         ent2_workers::release(entity.id());
     }

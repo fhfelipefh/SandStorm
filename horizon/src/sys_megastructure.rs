@@ -410,10 +410,13 @@ impl BlockEntityPart for ConstructorTicker {
         build.next += 1;
         store(host, pos, build);
         let at = util::center(pos);
+        if build.next % 8 == 1 {
+            util::sound(host, at, "sandstorm:block.megastructure_constructor.laser", SoundSource::Blocks, 0.6, 1.0);
+        }
         if build.next == placements.len() {
             util::sound(host, at, "minecraft:ui.toast.challenge_complete", SoundSource::Blocks, 2.0, 1.0);
         } else if placements[build.next].0[1] > offset[1] {
-            util::sound(host, at, "minecraft:block.beacon.power_select", SoundSource::Blocks, 1.5, 1.0);
+            util::sound(host, at, "sandstorm:block.megastructure_constructor.layer_complete", SoundSource::Blocks, 1.5, 1.0);
         }
     }
 }
