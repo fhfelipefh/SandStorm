@@ -258,7 +258,16 @@ impl BlockPart for MassDriverPart {
     }
 }
 
-fn strike(host: &mut dyn ServerHost, player: u128, pos: [i32; 3]) {
+pub fn ui_state(host: &mut dyn ServerHost, pos: [i32; 3]) -> (i32, String, i64) {
+    let value = network(host);
+    let online: Vec<&str> = KINDS.into_iter().filter(|kind| value.has(*kind)).map(Kind::id).collect();
+    let time = now(host);
+    let mut reserve = STATION.get(host.attachments(), Holder::BlockEntity(pos)).unwrap_or_else(|_| Reserve::full(STATION_PLANT));
+    reserve.recharge(STATION_PLANT, time);
+    (value.count, online.join(", "), reserve.energy)
+}
+
+pub fn strike(host: &mut dyn ServerHost, player: u128, pos: [i32; 3]) {
     if !network(host).has(Kind::KineticLance) {
         util::action_bar(host, player, Text::literal("No kinetic lance satellite in orbit."));
         return;
@@ -300,6 +309,9 @@ impl BlockPart for GroundStationPart {
         let player = event.click.player;
         if util::sneaking(host, player) {
             strike(host, player, event.click.pos);
+            return Some(InteractionResult::Success);
+        }
+        if crate::ui_console::open(host, player, crate::ui_console::Console::Station, Some(event.click.pos)) {
             return Some(InteractionResult::Success);
         }
         let value = network(host);

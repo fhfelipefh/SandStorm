@@ -158,6 +158,9 @@ fn underground_spot(host: &dyn ServerHost, level: LevelRef, x: i32, z: i32, star
 fn spawn_near(host: &mut dyn ServerHost, level: LevelRef, player: PlayerRef) {
     let entity = player.entity();
     let Some(at) = entity.position(host) else { return };
+    if crate::gap_zones::quiet(OVERWORLD, block_pos(at)) {
+        return;
+    }
     let crowd = nearby(host, level, at, 64.0)
         .into_iter()
         .filter(|other| kind_of(host, *other).is_some_and(|kind| is_artificial(&kind)))
@@ -195,6 +198,9 @@ fn spawn_near(host: &mut dyn ServerHost, level: LevelRef, player: PlayerRef) {
             spawnable_ground(&ground)
         };
         if !valid
+            || crate::spaceship::protected([f64::from(x) + 0.5, f64::from(target[1]), f64::from(z) + 0.5])
+            || crate::gap_zones::quiet(OVERWORLD, target)
+            || crate::gap_zones::warded(OVERWORLD, target, true)
             || !is_air(host, level, target)
             || !is_air(host, level, offset(target, 0, 1, 0))
             || !desert(host, level, target)
@@ -214,6 +220,9 @@ fn spawn_near(host: &mut dyn ServerHost, level: LevelRef, player: PlayerRef) {
 fn nest_near(host: &mut dyn ServerHost, level: LevelRef, player: PlayerRef) {
     let Some(at) = player.entity().position(host) else { return };
     let here = block_pos(at);
+    if crate::gap_zones::quiet(OVERWORLD, here) {
+        return;
+    }
     let mut random = rng(17);
     for _ in 0..8 {
         let x = here[0] + random.next_int(65) - 32;
@@ -224,7 +233,9 @@ fn nest_near(host: &mut dyn ServerHost, level: LevelRef, player: PlayerRef) {
         }
         let nest = [x, surface, z];
         let ground = offset(nest, 0, -1, 0);
-        if !is_air(host, level, nest)
+        if crate::gap_zones::warded(OVERWORLD, nest, false)
+            || crate::spaceship::protected([f64::from(x) + 0.5, f64::from(surface), f64::from(z) + 0.5])
+            || !is_air(host, level, nest)
             || !level.can_see_sky(host, nest).unwrap_or(false)
             || !is_solid(host, level, ground)
             || block_id(host, level, ground).as_deref() == Some(NEST)
@@ -283,7 +294,7 @@ fn mark_ambush(host: &mut dyn ServerHost, level: LevelRef, player: PlayerRef, ra
     }
     let Some(at) = entity.position(host) else { return false };
     let here = block_pos(at);
-    if in_safe_zone(here[0], here[2]) {
+    if in_safe_zone(here[0], here[2]) || crate::gap_zones::quiet(OVERWORLD, here) {
         return false;
     }
     for mob in nearby(host, level, at, 48.0) {
@@ -296,6 +307,9 @@ fn mark_ambush(host: &mut dyn ServerHost, level: LevelRef, player: PlayerRef, ra
             || !facing(host, entity, head).is_some_and(|dot| dot > 0.2)
             || !entity.eye_position(host).is_some_and(|eye| unobstructed(host, level, eye, head))
         {
+            continue;
+        }
+        if crate::spaceship::protected(there) {
             continue;
         }
         let strike = block_pos(there);
@@ -330,7 +344,7 @@ fn mark_ambush(host: &mut dyn ServerHost, level: LevelRef, player: PlayerRef, ra
 
 fn strike(host: &mut dyn ServerHost, level: LevelRef, ambush: Ambush) {
     let pos = ambush.strike;
-    if !level.is_loaded(host, pos) {
+    if !level.is_loaded(host, pos) || crate::gap_zones::warded(OVERWORLD, pos, false) {
         return;
     }
     let at = [f64::from(pos[0]) + 0.5, f64::from(pos[1]), f64::from(pos[2]) + 0.5];

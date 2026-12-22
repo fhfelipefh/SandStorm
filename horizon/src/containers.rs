@@ -2,7 +2,7 @@ use crate::recipe::recipes_for;
 use mod_api::{ItemKey, ModContainer, Registrar};
 use std::sync::OnceLock;
 
-pub const MENU: &str = "minecraft:hopper";
+pub const MENU: &str = crate::ui_layout::MACHINE5;
 pub const MENU_SLOTS: usize = 5;
 
 const FUEL: [&str; 2] = ["minecraft:redstone", "minecraft:redstone_block"];

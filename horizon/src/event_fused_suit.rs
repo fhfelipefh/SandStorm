@@ -1,6 +1,6 @@
 use crate::event_suit::{self, SUIT_PIECES};
 use crate::event_world::{
-    block_pos, dimension_of, is_exempt, is_sandstorm_world, item_in, overworld, tags_of, OVERWORLD,
+    block_pos, dimension_of, is_exempt, is_sandstorm_world, is_solid, item_in, overworld, tags_of, OVERWORLD,
 };
 use mod_api::{ItemStack, PlayerRef, ServerHost};
 use std::collections::{HashMap, HashSet};
@@ -108,9 +108,24 @@ fn join(host: &mut dyn ServerHost, player: PlayerRef) {
         give(host, player, "sandstorm:space_ration", 3);
         give(host, player, "minecraft:glass_bottle", 3);
         event_suit::set_charge(host, player, 50_000, 37.0);
-    } else if !is_exempt(host, player) {
-        equip(host, player);
+        if dimension_of(host, player) == OVERWORLD {
+            send_to_cabin(player.uuid());
+        }
+    } else {
+        if dimension_of(host, player) == OVERWORLD && !stands_safely(host, player) {
+            send_to_cabin(player.uuid());
+        }
+        if !is_exempt(host, player) {
+            equip(host, player);
+        }
     }
+}
+
+fn stands_safely(host: &mut dyn ServerHost, player: PlayerRef) -> bool {
+    let (Some(level), Some(at)) = (overworld(host), player.entity().position(host)) else { return true };
+    let [x, y, z] = block_pos(at);
+    level.load_chunk(host, [x >> 4, z >> 4]);
+    !is_solid(host, level, [x, y, z]) && !is_solid(host, level, [x, y + 1, z]) && is_solid(host, level, [x, y - 1, z])
 }
 
 pub fn tick(host: &mut dyn ServerHost) {

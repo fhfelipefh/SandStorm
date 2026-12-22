@@ -529,6 +529,7 @@ fn vulture(host: &mut dyn ServerHost, actor: &Actor, memory: &mut Memory) {
 pub fn tick(host: &mut dyn ServerHost, actor: &Actor, memory: &mut Memory) {
     if let Some(victim) = melee_hit(host, actor, memory) {
         melee_effects(host, actor, victim);
+        crate::ent2_companions::melee(host, actor, memory, victim);
     }
     let sentinel = matches!(actor.species, Species::ScrapSentinel | Species::DefectiveSentinel);
     if sentinel && memory.int("tick") % 60 == 59 && density_cap(host, actor) {

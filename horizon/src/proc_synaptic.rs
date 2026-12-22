@@ -38,21 +38,22 @@ impl Machine for SynapticCondenser {
 
     fn tick(&self, host: &mut dyn ServerHost, pos: [i32; 3], fields: &mut Fields) {
         let mut amount = read_tank(&fields.nbt);
-        if amount <= 0 {
-            return;
-        }
         let Some(level) = level_in_place(host) else {
             return;
         };
         let min = [f64::from(pos[0]), f64::from(pos[1]) + 1.0, f64::from(pos[2])];
         let max = [min[0] + 1.0, min[1] + 0.1, min[2] + 1.0];
         for entity in level.entities_in(host, min, max).unwrap_or_default() {
-            if amount <= 0 || entity.is_shift_key_down(host) == Some(true) {
-                continue;
-            }
             let Some(player) = host.living(entity).and_then(|living| living.player(host)) else {
                 continue;
             };
+            if entity.is_shift_key_down(host) == Some(true) {
+                amount += deposit(host, player, CONDENSER_CAPACITY - amount);
+                continue;
+            }
+            if amount <= 0 {
+                continue;
+            }
             let given = amount.min(15);
             if player.give_experience_points(host, given as u32) {
                 amount -= given;
@@ -60,6 +61,39 @@ impl Machine for SynapticCondenser {
         }
         write_tank(&mut fields.nbt, FLUID, amount);
     }
+}
+
+pub fn deposit_step(level: i32, points: i32, space: i32) -> Option<(i32, i32, i32)> {
+    let amount = space.min(15);
+    let carried = crate::more_devices::xp_for_level(level) + i64::from(points);
+    let amount = i32::try_from(carried.min(i64::from(amount))).unwrap_or(0);
+    if amount <= 0 {
+        return None;
+    }
+    let (level, points) = crate::more_devices::drained(level, points, amount);
+    Some((amount, level, points))
+}
+
+fn deposit(host: &mut dyn ServerHost, player: PlayerRef, space: i32) -> i32 {
+    let Some(experience) = player.experience(host) else {
+        return 0;
+    };
+    let points = (experience.progress * crate::more_devices::xp_to_next(experience.level) as f32).round() as i32;
+    let Some((amount, level, rest)) = deposit_step(experience.level, points, space) else {
+        return 0;
+    };
+    player.set_experience_levels(host, level);
+    player.set_experience_points(host, rest);
+    amount
+}
+
+pub fn cartridge_step(stored: i32, amount: i32, sneaking: bool) -> Option<(i32, i32)> {
+    let moved = if sneaking {
+        stored.min(CONDENSER_CAPACITY - amount)
+    } else {
+        -amount.min(500)
+    };
+    (moved != 0).then_some((stored - moved, amount + moved))
 }
 
 pub fn repair_step(damage: u32, fluid: i32) -> Option<(u32, i32)> {
@@ -296,6 +330,21 @@ impl BlockPart for ClickPart {
             Click::Vacuum => report(host, player, "VACUO DE XP", amount, VACUUM_CAPACITY),
             Click::Condenser => {
                 let mut shown = amount;
+                if held == crate::more_devices::CARTRIDGE
+                    && let Some(stack) = click.stack
+                {
+                    let mut cartridge = stack.clone();
+                    let stored = crate::more_inventory::int(&cartridge, "stored_xp");
+                    let sneaking = host.entity(click.player_entity_id as u32).and_then(|e| e.is_shift_key_down(host));
+                    if let Some((left, tank)) = cartridge_step(stored, amount, sneaking == Some(true))
+                        && crate::more_inventory::set_int(&mut cartridge, "stored_xp", left)
+                        && let Some(slot) = held_slot(host, player, click.hand)
+                        && player.set_inventory_slot(host, slot, Some(cartridge)).is_ok()
+                    {
+                        shown = tank;
+                        set_tank(host, entity, shown);
+                    }
+                }
                 if let (Some(exchange), Some(stack)) = (condenser_exchange(&held, amount), click.stack) {
                     if swap(host, player, click.hand, stack, exchange.result) {
                         shown = amount + exchange.delta;
@@ -364,6 +413,21 @@ mod proc_synaptic_rules {
         assert_eq!(condenser_exchange("sandstorm:synaptic_fluid_bucket", 63_001), None);
         assert_eq!(condenser_exchange("minecraft:experience_bottle", 0).map(|e| e.delta), Some(10));
         assert_eq!(condenser_exchange("minecraft:dirt", 1000), None);
+    }
+
+    #[test]
+    fn sneaking_on_the_condenser_never_takes_more_than_carried() {
+        assert_eq!(deposit_step(0, 4, 100).map(|step| step.0), Some(4));
+        assert_eq!(deposit_step(10, 0, 100).map(|step| step.0), Some(15));
+        assert_eq!(deposit_step(10, 0, 3).map(|step| step.0), Some(3));
+        assert_eq!(deposit_step(0, 0, 100), None);
+    }
+
+    #[test]
+    fn cartridges_fill_in_steps_and_empty_into_free_space() {
+        assert_eq!(cartridge_step(0, 900, false), Some((500, 400)));
+        assert_eq!(cartridge_step(10, 0, false), None);
+        assert_eq!(cartridge_step(800, CONDENSER_CAPACITY - 300, true), Some((500, CONDENSER_CAPACITY)));
     }
 
     #[test]

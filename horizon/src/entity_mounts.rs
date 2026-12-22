@@ -302,6 +302,12 @@ fn swimmer(host: &mut dyn ServerHost, actor: &Actor, memory: &mut Memory) {
     let _ = rider.player;
 }
 
+fn grazer(host: &mut dyn ServerHost, actor: &Actor) {
+    let Some(rider) = rider(host, actor.entity) else { return };
+    let pace = if on_sand(host, actor) { 1.35 } else { 1.15 };
+    drive(host, actor, &rider, 0.28 * pace, 0.35, 0.5, Some(0.55));
+}
+
 fn sandboard(host: &mut dyn ServerHost, actor: &Actor) {
     let Some(rider) = rider(host, actor.entity) else { return };
     let sand = on_sand(host, actor);
@@ -317,6 +323,7 @@ pub fn tick(host: &mut dyn ServerHost, actor: &Actor, memory: &mut Memory) {
         Species::Fanghorn => charger(host, actor),
         Species::Waterwing => swimmer(host, actor, memory),
         Species::Sandboard => sandboard(host, actor),
+        Species::Grazer => grazer(host, actor),
         _ => {}
     }
 }

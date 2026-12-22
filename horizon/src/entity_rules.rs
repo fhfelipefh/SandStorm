@@ -187,8 +187,8 @@ impl Species {
             Self::CargoDrone => stats(40.0, 0.28, 0.0, 8.0, 0.0, 0.0, 32.0, 0.6),
             Self::BuilderDrone => stats(30.0, 0.35, 0.0, 0.0, 0.0, 0.0, 48.0, 0.6),
             Self::CyborgExcavator => stats(80.0, 0.25, 8.0, 12.0, 0.0, 0.0, 32.0, 0.6),
-            Self::CyborgBuilder => stats(80.0, 0.25, 8.0, 12.0, 0.0, 0.0, 32.0, 0.6),
-            Self::CyborgHarvester => stats(80.0, 0.25, 8.0, 12.0, 0.0, 0.0, 32.0, 0.6),
+            Self::CyborgBuilder => stats(60.0, 0.26, 6.0, 10.0, 0.0, 0.0, 32.0, 0.6),
+            Self::CyborgHarvester => stats(50.0, 0.28, 5.0, 8.0, 0.0, 0.0, 32.0, 0.6),
             Self::MirageDecoy => stats(20.0, 0.38, 0.0, 0.0, 0.0, 0.0, 32.0, 0.6),
             Self::Sandboard => stats(20.0, 0.35, 0.0, 2.0, 0.0, 0.0, 16.0, 0.6),
             Self::RappelHarness => stats(20.0, 0.0, 0.0, 0.0, 0.0, 1.0, 16.0, 0.6),
@@ -217,13 +217,14 @@ impl Species {
             Self::CuratorSentinel => brawl(Some((1.2, false)), Some(0.8), false, true, 8.0),
             Self::Grazer => brawl(Some((1.2, false)), Some(0.9), false, true, 8.0),
             Self::CyberMole => brawl(Some((1.2, true)), Some(1.0), false, true, 8.0),
+            Self::CyborgExcavator | Self::CyborgBuilder | Self::CyborgHarvester => brawl(Some((1.15, true)), Some(0.7), false, false, 8.0),
             Self::NomadScavenger | Self::AquiferBeetle => brawl(None, Some(0.8), false, false, 8.0),
             _ => inert(),
         }
     }
 
     pub const fn is_mount(self) -> bool {
-        matches!(self, Self::CyberSteed | Self::Megazord | Self::Excavator | Self::Fanghorn | Self::Glinthawk | Self::Waterwing | Self::Sandboard)
+        matches!(self, Self::CyberSteed | Self::Megazord | Self::Excavator | Self::Fanghorn | Self::Glinthawk | Self::Waterwing | Self::Sandboard | Self::Grazer)
     }
 }
 

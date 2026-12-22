@@ -266,6 +266,9 @@ fn player_tick(host: &mut dyn ServerHost, player: PlayerRef, tick: u64) {
     if around.salt_room {
         ambient = 22.0 + (ambient - 22.0) * 0.4;
     }
+    if crate::gap_zones::chilled(&dimension, pos) {
+        ambient = 16.0;
+    }
     let mut solar = solar_efficiency();
     if upgraded("advanced_lens") {
         solar = solar.max(0.40);

@@ -136,6 +136,9 @@ fn is_prey(host: &dyn ServerHost, worm: &Worm, prey: &Nearby) -> Option<f64> {
         return None;
     }
     let feet = [prey.pos.x.floor() as i32, prey.pos.y.floor() as i32, prey.pos.z.floor() as i32];
+    if crate::gap_zones::shielded(&worm.level.dimension_id(), feet) {
+        return None;
+    }
     let below = [feet[0], (prey.pos.y - 0.1).floor() as i32, feet[2]];
     if is_seismic_safe_block(&block_id(host, worm.level, below)) || is_seismic_safe_block(&block_id(host, worm.level, feet)) {
         return None;
@@ -186,7 +189,8 @@ fn keeps_target(host: &dyn ServerHost, worm: &Worm) -> Option<(EntityRef, Vec3)>
     if target.health(host).unwrap_or(0.0) <= 0.0 || untouchable(host, entity) || pos.distance_to(worm.pos) > 80.0 {
         return None;
     }
-    if in_safe_zone(pos.x.floor() as i32, pos.z.floor() as i32) {
+    let feet = [pos.x.floor() as i32, pos.y.floor() as i32, pos.z.floor() as i32];
+    if in_safe_zone(feet[0], feet[2]) || crate::gap_zones::shielded(&worm.level.dimension_id(), feet) {
         return None;
     }
     Some((entity, pos))

@@ -205,7 +205,7 @@ fn assign(host: &mut dyn ServerHost, player: PlayerRef, cyborg: EntityRef) -> Op
                 memory.set(&format!("{name}_{axis}"), i64::from(value));
             }
         }
-        memory.set_flag("patrol", held.mode == Mode::Patrol);
+        memory.set("routine", if held.mode == Mode::Patrol { 2 } else { 0 });
         say(host, player, "telemetry.sandstorm.uplink_zone_assigned", Vec::new());
         if let Some(level) = player.level(host) {
             click_sound(host, player, level, "block.note_block.pling", 1.5);

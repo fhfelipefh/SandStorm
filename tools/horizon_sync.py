@@ -516,6 +516,14 @@ def sync_tree(src, dst):
     shutil.copytree(src, dst)
 
 
+MENUS = {
+    "machine5": {"slots": 5, "data_slots": 16},
+    "machine9": {"slots": 9, "data_slots": 16},
+    "machine18": {"slots": 18, "data_slots": 16},
+    "console": {"slots": 1},
+}
+
+
 def generate():
     blocks = parse_blocks()
     items = parse_items()
@@ -562,6 +570,8 @@ def generate():
             continue
         write_json(decl_root / "item" / f"{name}.json", refine_item(name, build_item(name, info)))
         item_count += 1
+    for name, decl in MENUS.items():
+        write_json(decl_root / "menu" / f"{name}.json", decl)
     return block_count, item_count, skipped
 
 

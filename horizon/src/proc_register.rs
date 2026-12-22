@@ -14,8 +14,8 @@ use mod_api::{ModFluidTanks, Registrar};
 
 const REDSTONE: &[&str] = &["minecraft:redstone", "minecraft:redstone_block"];
 const PUMP_FUEL: &[&str] = &["minecraft:redstone", "minecraft:redstone_block", "sandstorm:electric_component"];
-const HOPPER: &str = "minecraft:hopper";
-const GRID: &str = "minecraft:generic_3x3";
+const HOPPER: &str = crate::ui_layout::MACHINE5;
+const GRID: &str = crate::ui_layout::MACHINE9;
 
 fn range<const N: usize>(from: usize) -> [usize; N] {
     std::array::from_fn(|index| from + index)

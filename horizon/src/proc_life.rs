@@ -239,9 +239,15 @@ impl Machine for CryogenicChiller {
         let energy = read_int(&fields.nbt, "energy");
         let active = energy >= CHILLER_ENERGY_COST;
         let was_active = read_int(&fields.nbt, "active") != 0;
+        let dimension = host.dimension();
+        if !active {
+            crate::gap_zones::remove(dimension, pos);
+        }
         if active {
             write_int(&mut fields.nbt, "energy", energy - CHILLER_ENERGY_COST);
             let time = level.game_time(host).unwrap_or(0);
+            let zone = crate::gap_zones::Zone::Chiller { radius: CHILLER_RADIUS };
+            crate::gap_zones::publish(dimension, pos, zone, time);
             if time % 20 == 0 {
                 particles(host, level, "minecraft:snowflake", center(pos, 1.2), [0.4, 0.4, 0.4], 0.02, 8);
                 equilibrate(host, level, pos, time);

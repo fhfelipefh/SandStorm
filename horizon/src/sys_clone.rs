@@ -295,7 +295,15 @@ fn status(host: &mut dyn ServerHost, player: u128, value: Vitals, ready: bool) {
     util::action_bar(host, player, Text::literal(line));
 }
 
-fn activate(host: &mut dyn ServerHost, player: u128, pos: [i32; 3]) {
+pub fn ui_state(host: &mut dyn ServerHost, player: u128, pos: [i32; 3]) -> Option<(i32, i32, bool)> {
+    let dimension = host.dimension();
+    let mut value = prune(host, player)?;
+    let current = vitals(host, pos)?;
+    let ready = value.ensure(tuple(pos), dimension).has_clone;
+    Some((current.energy, current.nutrients, ready))
+}
+
+pub fn activate(host: &mut dyn ServerHost, player: u128, pos: [i32; 3]) {
     let dimension = host.dimension();
     let Some(mut value) = prune(host, player) else { return };
     let Some(mut current) = vitals(host, pos) else { return };
@@ -310,7 +318,7 @@ fn activate(host: &mut dyn ServerHost, player: u128, pos: [i32; 3]) {
     status(host, player, current, ready);
 }
 
-fn transfer(host: &mut dyn ServerHost, player: u128, pos: [i32; 3]) {
+pub fn transfer(host: &mut dyn ServerHost, player: u128, pos: [i32; 3]) {
     let dimension = host.dimension();
     let Some(mut value) = prune(host, player) else { return };
     let source = tuple(pos);
@@ -397,6 +405,7 @@ impl BlockPart for PodPart {
             transfer(host, player, event.click.pos);
         } else {
             activate(host, player, event.click.pos);
+            crate::ui_console::open(host, player, crate::ui_console::Console::Pod, Some(event.click.pos));
         }
         Some(InteractionResult::Success)
     }

@@ -319,6 +319,26 @@ fn animate(host: &mut dyn ServerHost, level: LevelRef, core: [i32; 3], matrix: &
     }
 }
 
+pub fn save_blueprint(host: &mut dyn ServerHost, player: u128, pos: [i32; 3]) {
+    let dimension = host.dimension();
+    let Some(level) = host.level(dimension) else { return };
+    let Some(mut matrix) = load(host, pos) else { return };
+    if matrix.phase != Phase::Solid {
+        util::action_bar(host, player, Text::literal("Matrix must be solid before scanning."));
+        return;
+    }
+    matrix.saved = scan(host, level, pos);
+    matrix.regen = 0;
+    let line = format!("Blueprint saved: {} blocks, reserve {}", matrix.saved.len(), matrix.reserve);
+    store(host, pos, matrix);
+    util::tell(host, player, Text::literal(line));
+}
+
+pub fn ui_data(host: &mut dyn ServerHost, pos: [i32; 3]) -> Option<Vec<i32>> {
+    let matrix = load(host, pos)?;
+    Some(vec![matrix.phase as i32, i32::try_from(matrix.saved.len()).unwrap_or(i32::MAX), matrix.reserve])
+}
+
 pub struct CorePart;
 
 #[mod_api::horizon_part]
@@ -328,19 +348,7 @@ impl BlockPart for CorePart {
         if !util::sneaking(host, player) {
             return None;
         }
-        let dimension = host.dimension();
-        let level = host.level(dimension)?;
-        let pos = event.click.pos;
-        let mut matrix = load(host, pos)?;
-        if matrix.phase != Phase::Solid {
-            util::action_bar(host, player, Text::literal("Matrix must be solid before scanning."));
-            return Some(InteractionResult::Success);
-        }
-        matrix.saved = scan(host, level, pos);
-        matrix.regen = 0;
-        let line = format!("Blueprint saved: {} blocks, reserve {}", matrix.saved.len(), matrix.reserve);
-        store(host, pos, matrix);
-        util::tell(host, player, Text::literal(line));
+        save_blueprint(host, player, event.click.pos);
         Some(InteractionResult::Success)
     }
 
@@ -411,13 +419,24 @@ impl BlockEntityPart for CoreTicker {
     }
 }
 
+pub fn arm(host: &mut dyn ServerHost, level: LevelRef, core: [i32; 3]) -> usize {
+    let Some(mut matrix) = load(host, core) else { return 0 };
+    matrix.saved = scan(host, level, core);
+    matrix.reserve = MAX_RESERVE;
+    matrix.phase = Phase::Solid;
+    matrix.regen = 0;
+    let saved = matrix.saved.len();
+    store(host, core, matrix);
+    saved
+}
+
 pub fn container() -> ModContainer {
     ModContainer {
         slots: 5,
         faces: [vec![0], vec![0], vec![0], vec![0], vec![0], vec![0]],
         inputs: vec![0],
         outputs: Vec::new(),
-        menu: Some("minecraft:hopper".to_owned()),
+        menu: Some(crate::ui_layout::MACHINE5.to_owned()),
         facing: None,
     }
 }

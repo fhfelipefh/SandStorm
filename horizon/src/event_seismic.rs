@@ -86,7 +86,7 @@ fn movement(host: &mut dyn ServerHost, level: LevelRef, player: PlayerRef, ticks
     }
     let Some(at) = entity.position(host) else { return };
     let pos = block_pos(at);
-    if in_safe_zone(pos[0], pos[2]) {
+    if in_safe_zone(pos[0], pos[2]) || crate::gap_zones::quiet(OVERWORLD, pos) {
         return;
     }
     let below = entity.on_block(host).unwrap_or([pos[0], pos[1] - 1, pos[2]]);

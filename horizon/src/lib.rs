@@ -123,6 +123,14 @@ mod energy_nbt;
 mod energy_parts;
 mod energy_suit;
 
+mod ent2_common;
+mod ent2_companions;
+mod ent2_models;
+mod ent2_pose;
+mod ent2_renderers;
+mod ent2_view;
+mod ent2_wild;
+mod ent2_workers;
 mod entity_hooks;
 mod entity_hostiles;
 mod entity_input;
@@ -168,12 +176,23 @@ const MACHINES: &[MachineConfig] = &[
 ];
 
 mod sys_clone;
+mod ui_console;
+mod ui_layout;
+mod ui_machines;
+mod ui_sync;
 mod sys_megastructure;
 mod sys_morphing;
 mod sys_quest;
 mod sys_satellite;
 mod sys_storage;
 mod sys_util;
+mod gap_builders;
+mod gap_commands;
+mod gap_debug_kits;
+mod gap_defense;
+mod gap_furnace;
+mod gap_terraformer;
+mod gap_zones;
 
 #[derive(Default)]
 struct SandStorm;
@@ -181,6 +200,10 @@ struct SandStorm;
 #[mod_api::horizon_mod]
 impl Hooks for SandStorm {
     fn server_tick(&self, host: &mut dyn ServerHost, _event: &mut ServerTickEvent<'_>) {
+        if let Some(now) = event_world::overworld(host).and_then(|level| level.game_time(host)) {
+            gap_zones::advance(now);
+        }
+        spaceship::tick(host);
         item_sim::tick(host);
         block_contact::tick(host);
         block_interact::tick(host);
@@ -189,9 +212,11 @@ impl Hooks for SandStorm {
         event_seismic::tick(host);
         event_fused_suit::tick(host);
         event_suit::tick(host);
+        ui_sync::server_tick(host);
         event_fauna::tick(host);
         event_emp::tick(host);
         sys_quest::server_tick(host);
+        gap_commands::tick(host);
         more_hooks::tick(host);
         for (command, attempts) in loot::drain_batch() {
             if !host.commands().run_command(&command) {
@@ -233,10 +258,11 @@ impl Hooks for SandStorm {
     fn register_commands(&self, _: &mut dyn ServerHost, event: &mut mod_api::RegisterCommandsEvent<'_>) {
         event.commands.extend(struct_commands::usages());
         event.commands.extend(command_sandstorm::commands());
+        event.commands.extend(gap_commands::commands());
     }
 
     fn run_mod_command(&self, host: &mut dyn ServerHost, event: &mut mod_api::RunModCommandEvent<'_>) -> mod_api::Flow {
-        if command_sandstorm::run(host, event.source, event.command) {
+        if command_sandstorm::run(host, event.source, event.command) || gap_commands::run(host, event.source, event.command) {
             return mod_api::Flow::Cancel;
         }
         if struct_commands::run(host, event.command) {
@@ -247,7 +273,6 @@ impl Hooks for SandStorm {
     }
 
     fn chunk_load(&self, host: &mut dyn ServerHost, event: &mut ChunkLoadEvent<'_>) {
-        spaceship::on_chunk_load(host, event);
         ruins::on_chunk_load(host, event);
     }
 
@@ -296,6 +321,12 @@ impl Hooks for SandStorm {
         sys_morphing::register(r);
         entity_hooks::register(r);
         more_hooks::register(r);
+        gap_defense::register(r);
+        gap_terraformer::register(r);
+        gap_furnace::register(r);
+        ui_machines::register(r);
+        ui_console::register(r);
+        ui_sync::register(r);
     }
 
     fn server_stopped(&self, _: &mut dyn ServerHost, _: &mut mod_api::ServerStoppedEvent) {
@@ -309,7 +340,16 @@ impl Hooks for SandStorm {
         event_restrictions::reset();
         event_fauna::reset();
         event_emp::reset();
+        gap_zones::reset();
+        gap_commands::reset();
         more_hooks::reset();
+        entity_hooks::reset();
+        ui_machines::reset();
+        ui_sync::reset();
+    }
+
+    fn menu_slot_take(&self, host: &mut dyn ServerHost, event: &mut mod_api::MenuSlotTakeEvent<'_>) {
+        gap_furnace::result_taken(host, event);
     }
 
     fn menu_clicked(&self, host: &mut dyn ServerHost, event: &mut mod_api::MenuClickedEvent) {
@@ -356,11 +396,25 @@ impl Hooks for SandStorm {
         {
             event.spawn_cancelled = true;
         }
+        if spaceship::invites(event.reason) {
+            let _ = event.edits.add_tag(event.mob, spaceship::INVITED_TAG);
+        }
+        if spaceship::refuses_spawn(event.dimension, event.kind, event.reason, event.pos)
+            && event_world::is_sandstorm_host(host)
+        {
+            event.spawn_cancelled = true;
+        }
+        if gap_zones::blocks_natural_spawn(event.dimension, event.kind, event.reason, event.pos) {
+            event.spawn_cancelled = true;
+        }
         mod_api::Flow::Continue
     }
 
     fn entity_join_level(&self, host: &mut dyn ServerHost, event: &mut mod_api::EntityJoinLevelEvent<'_>) -> mod_api::Flow {
         if event_restrictions::suppresses_join(event.kind) && event_world::is_sandstorm_world(host) {
+            return mod_api::Flow::Cancel;
+        }
+        if spaceship::refuses_join(host, event) {
             return mod_api::Flow::Cancel;
         }
         entity_mobs::on_join(host, event);
@@ -415,8 +469,29 @@ impl Hooks for SandStorm {
         mod_api::Flow::Continue
     }
 
+    fn register_entity_renderers(&self, _: &RegistrationContext, event: &mut mod_api::RegisterEntityRenderersEvent<'_>) {
+        ent2_renderers::register(&mut *event.renderers);
+    }
+
     fn client_tick_post(&self, host: &mut dyn mod_api::ClientHost, _: &mut mod_api::ClientTickPostEvent) {
         entity_input::on_client_tick(host);
+        ui_sync::client_tick(host);
+    }
+
+    fn register_gui_layers(&self, _: &RegistrationContext, event: &mut mod_api::RegisterGuiLayersEvent<'_>) {
+        ui_sync::gui_layers(event.layers);
+    }
+
+    fn gui_layer_draw(&self, _: &dyn mod_api::ClientHost, event: &mut mod_api::GuiLayerDrawEvent<'_>) {
+        ui_sync::draw_hud(event);
+    }
+
+    fn compute_fog_color(&self, _: &dyn mod_api::ClientHost, event: &mut mod_api::ComputeFogColorEvent<'_>) {
+        ui_sync::fog_color(event);
+    }
+
+    fn render_fog(&self, _: &dyn mod_api::ClientHost, event: &mut mod_api::RenderFogEvent<'_>) {
+        ui_sync::fog_distance(event);
     }
 
     fn player_logged_in(&self, host: &mut dyn ServerHost, event: &mut mod_api::PlayerLoggedInEvent<'_>) {

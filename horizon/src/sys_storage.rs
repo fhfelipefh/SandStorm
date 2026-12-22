@@ -286,6 +286,26 @@ fn network_at(host: &mut dyn ServerHost, player: u128, pos: [i32; 3]) -> Option<
     Some((level, cluster))
 }
 
+pub fn ui_entries(host: &mut dyn ServerHost, player: u128, pos: [i32; 3]) -> Option<Vec<(String, i64)>> {
+    let (level, cluster) = network_at(host, player, pos)?;
+    let entries = aggregate(host, level, &cluster);
+    Some(entries.iter().map(|(stack, count)| (util::item_id(host, stack), *count)).collect())
+}
+
+pub fn ui_withdraw(host: &mut dyn ServerHost, player: u128, pos: [i32; 3], index: usize) {
+    let Some((level, cluster)) = network_at(host, player, pos) else { return };
+    let entries = aggregate(host, level, &cluster);
+    let Some((wanted, _)) = entries.get(index) else { return };
+    if let Ok(mut selected) = SELECTED.lock() {
+        selected.insert(player, index);
+    }
+    if let Some(stack) = extract(host, level, &cluster, wanted) {
+        drain(host, &cluster);
+        util::give(host, player, stack);
+        util::sound(host, util::center(pos), "minecraft:entity.item.pickup", SoundSource::Blocks, 0.8, 1.2);
+    }
+}
+
 pub struct TerminalPart;
 
 #[mod_api::horizon_part]
@@ -330,6 +350,10 @@ impl BlockPart for TerminalPart {
                 util::sound(host, at, "minecraft:entity.item.pickup", SoundSource::Blocks, 0.8, 1.2);
             }
         } else {
+            let console = crate::ui_console::Console::Terminal { page: 0 };
+            if crate::ui_console::open(host, player, console, Some(event.click.pos)) {
+                return Some(InteractionResult::Success);
+            }
             let index = previous.map_or(0, |index| (index + 1) % entries.len());
             if let Ok(mut selected) = SELECTED.lock() {
                 selected.insert(player, index);

@@ -1,4 +1,6 @@
+use crate::ent2_common::PLAYER;
 use crate::entity_hostiles::{self, Actor, explode};
+use crate::{ent2_companions, ent2_view, ent2_wild, ent2_workers};
 use crate::entity_mounts::{self, follow_owner};
 use crate::entity_rules::*;
 use crate::entity_sandworm::{self, is_armored, is_burrowed, remove_boss_bar};
@@ -53,9 +55,31 @@ fn add_goals(host: &mut dyn ServerHost, species: Species, mob: MobRef, allied: b
     if brawl.hunts_players && !allied {
         mob.add_target_goal(host, 3, &player_target(true));
     }
+    extra_goals(host, species, mob, allied);
     if allied && species == Species::Frostclaw {
         let prey = MobFilter::Species(MONSTERS.iter().map(|id| id.to_string()).collect());
         mob.add_target_goal(host, 3, &GoalSpec::NearestTarget { prey, must_see: true, must_reach: false, interval: 10 });
+    }
+}
+
+fn extra_goals(host: &mut dyn ServerHost, species: Species, mob: MobRef, allied: bool) {
+    let prey: &[Species] = match species {
+        Species::CyberHound => &[Species::DerelictAutomaton],
+        Species::CuratorSentinel => &[Species::DerelictAutomaton, Species::CrawlerDrone, Species::DefectiveSentinel],
+        _ => &[],
+    };
+    if !prey.is_empty() {
+        let prey = MobFilter::Species(prey.iter().map(|species| species.id()).collect());
+        mob.add_target_goal(host, 4, &GoalSpec::NearestTarget { prey, must_see: true, must_reach: false, interval: 10 });
+    }
+    if species == Species::CyberMole && !allied {
+        mob.add_target_goal(host, 4, &GoalSpec::NearestTarget { prey: MobFilter::Species(vec![PLAYER.to_string()]), must_see: true, must_reach: false, interval: 10 });
+    }
+    if species == Species::Golem {
+        mob.add_goal(host, 5, &GoalSpec::Stroll { speed: 0.7, interval: 120, water_avoiding: Some(0.001), swim: false, flying: false });
+    }
+    if species == Species::CargoDrone {
+        mob.add_goal(host, 2, &GoalSpec::Stroll { speed: 0.6, interval: 120, water_avoiding: None, swim: false, flying: false });
     }
 }
 
@@ -193,6 +217,7 @@ fn tick(host: &mut dyn ServerHost, species: Species, entity: EntityRef) {
     let actor = Actor { species, entity, mob, level, pos };
     if memory.flag("deactivated") {
         mob.stop(host);
+        ent2_companions::deactivated_tick(host, &actor, &mut memory);
     } else if matches!(species, Species::Sandworm | Species::ApexSandworm) {
         entity_sandworm::tick(host, species, entity, mob, level, &mut memory);
     } else {
@@ -203,10 +228,17 @@ fn tick(host: &mut dyn ServerHost, species: Species, entity: EntityRef) {
         if species.is_mount() {
             entity_mounts::tick(host, &actor, &mut memory);
         }
-        if matches!(species, Species::CyberHound | Species::CyberMole | Species::Golem) {
+        if species == Species::CyberHound {
             follow_owner(host, &actor, &memory, 8.0, 1.15);
         }
+        if species == Species::CyberMole {
+            follow_owner(host, &actor, &memory, 14.0, 1.2);
+        }
+        ent2_companions::tick(host, &actor, &mut memory);
+        ent2_workers::tick(host, &actor, &mut memory);
+        ent2_wild::tick(host, &actor, &mut memory);
     }
+    ent2_view::publish(host, species, entity, mob, &memory);
     store(host, entity, memory);
 }
 
@@ -234,10 +266,18 @@ pub fn damage_scale(species: Species, damage_type: &str, armored: bool) -> f32 {
 pub fn on_incoming_damage(event: &mut LivingIncomingDamageEvent<'_>) -> bool {
     let Some(species) = Species::from_id(event.kind) else { return false };
     let id = u32::try_from(event.entity).unwrap_or(0);
-    if blocked_damage(species, event.source.damage_type, is_burrowed(id)) {
+    if blocked_damage(species, event.source.damage_type, is_burrowed(id))
+        || ent2_companions::blocks_damage(species, id, event.source.damage_type, event.source.causing)
+    {
         return true;
     }
-    let scale = damage_scale(species, event.source.damage_type, is_armored(id));
+    if species == Species::Grazer {
+        ent2_wild::rupture_on_hit(id, event.source.damage_type, crate::item_fx::random_unit());
+    }
+    let mut scale = damage_scale(species, event.source.damage_type, is_armored(id));
+    if ent2_workers::is_cyborg(species) && ent2_workers::plated(id) {
+        scale *= 0.75;
+    }
     if scale < 1.0 {
         let _ = event.container.scale_original(scale);
     }
@@ -247,6 +287,9 @@ pub fn on_incoming_damage(event: &mut LivingIncomingDamageEvent<'_>) -> bool {
 pub fn on_death(host: &mut dyn ServerHost, event: &mut LivingDeathEvent<'_>) {
     let Some(species) = Species::from_id(event.kind) else { return };
     let Some(entity) = host.entity(event.entity) else { return };
+    if ent2_workers::is_cyborg(species) {
+        ent2_workers::release(entity.id());
+    }
     if matches!(species, Species::ApexSandworm | Species::WardenAndroid) {
         remove_boss_bar(host, entity);
     }
@@ -281,6 +324,9 @@ pub fn on_drops(host: &mut dyn ServerHost, event: &mut LivingDropsEvent<'_>) {
     }
     if species == Species::CyberSteed && memory.flag("overdrive") {
         stacks.push(("sandstorm:steed_upgrade_speed", 1));
+    }
+    for stack in ent2_workers::drops(host, species, &memory) {
+        event.drops.push(ItemDrop::new(stack, [pos.x, pos.y + 0.5, pos.z], [0.0, 0.2, 0.0], 10));
     }
     for (item, amount) in stacks {
         if let Some(stack) = item_stack(host, item, amount) {

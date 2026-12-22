@@ -67,6 +67,7 @@ pub const SOLID_FURNACES: [SolidFurnace; 3] = [
 struct Smelt {
     output: ItemStack,
     time: i32,
+    experience: f32,
 }
 
 fn smelt(host: &mut dyn ServerHost, input: &Option<ItemStack>, recipe_types: &[&str]) -> Option<Smelt> {
@@ -75,7 +76,8 @@ fn smelt(host: &mut dyn ServerHost, input: &Option<ItemStack>, recipe_types: &[&
     recipe_types.iter().find_map(|kind| {
         let kind = Identifier::parse(kind).ok()?;
         let found = level.recipe_for(host, &kind, &RecipeInput::Single(input.clone())).ok()??;
-        Some(Smelt { output: found.output, time: i32::try_from(found.processing_time).unwrap_or(200).max(1) })
+        let time = i32::try_from(found.processing_time).unwrap_or(200).max(1);
+        Some(Smelt { output: found.output, time, experience: found.experience })
     })
 }
 
@@ -129,6 +131,9 @@ impl Machine for SolidFurnace {
             if let Some(recipe) = recipe {
                 shrink(&mut fields.items[INPUT]);
                 deliver(&mut fields.items[RESULT], recipe.output);
+                let stored = read_int(&fields.nbt, crate::gap_furnace::STORED_XP);
+                let gained = stored.saturating_add(crate::gap_furnace::milli(recipe.experience));
+                write_int(&mut fields.nbt, crate::gap_furnace::STORED_XP, gained);
             }
         }
         if was_lit != (burn.lit > 0) {

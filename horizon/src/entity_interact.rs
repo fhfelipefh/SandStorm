@@ -1,3 +1,6 @@
+use crate::ent2_companions::{self, Use};
+use crate::ent2_wild;
+use crate::ent2_workers;
 use crate::entity_mobs::{set_allegiance, wake_from_repair};
 use crate::entity_rules::Species;
 use crate::entity_world::*;
@@ -38,7 +41,7 @@ pub fn decide(species: Species, item: &str, sneaking: bool, state: Target) -> Ac
         let firewalled = species == Species::CyberMole && !state.deactivated;
         return if state.owned || firewalled { Action::Nothing } else { Action::Tame };
     }
-    if lance && matches!(species, Species::Fanghorn | Species::Frostclaw | Species::Glinthawk) {
+    if lance && matches!(species, Species::Fanghorn | Species::Frostclaw | Species::Glinthawk | Species::Grazer) {
         return if state.owned { Action::Nothing } else { Action::Override };
     }
     match species {
@@ -78,7 +81,7 @@ pub fn decide(species: Species, item: &str, sneaking: bool, state: Target) -> Ac
             }
         }
         Species::Waterwing if !state.ridden && !sneaking => Action::Mount,
-        Species::Fanghorn | Species::Glinthawk if state.owned && !sneaking => Action::Mount,
+        Species::Fanghorn | Species::Glinthawk | Species::Grazer if state.owned && !sneaking => Action::Mount,
         Species::Megazord if !state.ridden => match item {
             "sandstorm:megazord_flight_module" => Action::Module("flight"),
             "sandstorm:megazord_submersible_hull" => Action::Module("submersible"),
@@ -100,6 +103,16 @@ fn consume(host: &mut dyn ServerHost, player: PlayerRef, hand: Hand) {
     let _ = living.set_hand_item(host, hand, stack.shrink(1));
 }
 
+fn take_circuit(host: &mut dyn ServerHost, player: PlayerRef) -> bool {
+    let slot = player
+        .inventory_slots(host)
+        .unwrap_or_default()
+        .into_iter()
+        .find(|(_, stack)| stack.item().id(host) == "sandstorm:circuit_board");
+    let Some((slot, stack)) = slot else { return false };
+    player.set_inventory_slot(host, slot as _, stack.shrink(1)).is_ok()
+}
+
 fn state_of(memory: &Memory, player: Option<u128>, ridden: bool) -> Target {
     let owner = memory.uuid("owner");
     Target { owned: owner.is_some() || memory.flag("overridden"), mine: owner.is_some() && owner == player, deactivated: memory.flag("deactivated"), ridden }
@@ -116,7 +129,12 @@ fn apply(host: &mut dyn ServerHost, species: Species, entity: EntityRef, player:
     };
     match action {
         Action::Tame => {
-            if !item_suit::consume(host, player, REPROGRAM_COST) {
+            let creative = player.is_creative(host) == Some(true);
+            if species == Species::CyberMole && !creative && !take_circuit(host, player) {
+                tell(host, player, "message.sandstorm.cyber_mole_needs_circuit");
+                return;
+            }
+            if !creative && !item_suit::consume(host, player, REPROGRAM_COST) {
                 tell(host, player, "message.sandstorm.reprogrammer_insufficient_power");
                 return;
             }
@@ -128,8 +146,14 @@ fn apply(host: &mut dyn ServerHost, species: Species, entity: EntityRef, player:
             if let Some(living) = host.living(entity) {
                 living.set_tamed(host, true);
             }
-            if species == Species::CyberSteed {
-                tell(host, player, "message.sandstorm.cyber_steed_reprogrammed");
+            match species {
+                Species::CyberSteed => tell(host, player, "message.sandstorm.cyber_steed_reprogrammed"),
+                Species::CyberHound => {
+                    tell(host, player, "message.sandstorm.cyber_hound_reprogrammed");
+                    crate::sys_quest::complete_condition(host, player.uuid(), ent2_companions::HOUND_QUEST);
+                }
+                Species::CyberMole => tell(host, player, "message.sandstorm.cyber_mole_reprogrammed"),
+                _ => {}
             }
             feedback(host, "minecraft:block.beacon.activate");
         }
@@ -185,6 +209,9 @@ fn apply(host: &mut dyn ServerHost, species: Species, entity: EntityRef, player:
         Action::ToggleSit => {
             let sitting = !memory.flag("sitting");
             memory.set_flag("sitting", sitting);
+            if species == Species::CyberHound {
+                tell(host, player, if sitting { "message.sandstorm.cyber_hound_standby" } else { "message.sandstorm.cyber_hound_active" });
+            }
             if species == Species::CyberSteed {
                 tell(host, player, if sitting { "message.sandstorm.cyber_steed_standby" } else { "message.sandstorm.cyber_steed_active" });
             }
@@ -209,6 +236,14 @@ pub fn on_interact(side: HostSide, event: &mut EntityInteractEvent<'_>) -> Optio
     let item = item_id(host, event.stack);
     let sneaking = player.entity().is_shift_key_down(host) == Some(true);
     let mut memory = load(host, entity)?;
+    let used = Use { species, entity, player, hand: event.hand, item: &item, sneaking };
+    if ent2_companions::interact(host, &used, &mut memory)
+        || ent2_workers::interact(host, &used, &mut memory)
+        || ent2_wild::interact(host, &used, &mut memory)
+    {
+        store(host, entity, memory);
+        return Some(InteractionResult::Success);
+    }
     let ridden = entity.is_vehicle(host) == Some(true);
     let action = decide(species, &item, sneaking, state_of(&memory, Some(player.uuid()), ridden));
     if action == Action::Nothing {

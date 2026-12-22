@@ -1,3 +1,4 @@
+use crate::ent2_renderers;
 use crate::entity_rules::{INPUT_BACKWARD, INPUT_FORWARD, INPUT_JUMP, INPUT_LEFT, INPUT_RIGHT, INPUT_SPRINT};
 use crate::entity_world::set_input;
 use mod_api::{
@@ -48,6 +49,7 @@ pub fn pack(pressed: impl Fn(&str) -> bool) -> i32 {
 }
 
 pub fn on_client_tick(host: &mut dyn ClientHost) {
+    ent2_renderers::on_client_tick(host);
     let flags = pack(|key| host.playing() && matches!(host.mapping_physical_down(key), Ok(Some(true))));
     if SENT.swap(flags, Ordering::Relaxed) == flags {
         return;

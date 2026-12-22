@@ -251,6 +251,17 @@ fn carried(host: &dyn ServerHost, player: u128) -> Vec<String> {
     util::inventory(host, player).iter().map(|(_, stack)| util::item_id(host, stack)).collect()
 }
 
+pub fn progress_of(host: &mut dyn ServerHost, player: u128) -> Option<Progress> {
+    load(host, player)
+}
+
+pub fn force_ready(host: &mut dyn ServerHost, player: u128, id: &str) {
+    let Some(mut progress) = load(host, player) else { return };
+    if progress.ready.insert(id.to_owned()) {
+        store(host, player, progress);
+    }
+}
+
 pub fn complete_condition(host: &mut dyn ServerHost, player: u128, condition: &str) {
     let Some(mut progress) = load(host, player) else { return };
     if let Some(entity) = host.player(player).map(|player| player.entity()) {
@@ -329,9 +340,19 @@ fn show(host: &mut dyn ServerHost, player: u128) {
     util::tell(host, player, Text::literal(format!("{chapter}/5: {done} done, {locked} locked. Sneak + use to claim.")));
 }
 
+pub fn ui_statuses(host: &mut dyn ServerHost, player: u128) -> Option<(String, u8)> {
+    notify(host, player);
+    let progress = load(host, player)?;
+    let statuses = QUESTS.iter().map(|quest| crate::ui_console::status_code(quest.status(&progress))).collect();
+    Some((statuses, progress.focus_chapter()))
+}
+
 pub fn use_datapad(host: &mut dyn ServerHost, player: u128) {
     if !util::sneaking(host, player) {
-        show(host, player);
+        let console = crate::ui_console::Console::Datapad { chapter: None, page: 0 };
+        if !crate::ui_console::open(host, player, console, None) {
+            show(host, player);
+        }
         return;
     }
     notify(host, player);

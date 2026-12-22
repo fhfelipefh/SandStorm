@@ -38,9 +38,9 @@ const RECEIVER_BLOCKS: [&str; 5] = [
     "wireless_solar_receiver_tier5",
 ];
 
-const HOPPER: &str = "minecraft:hopper";
-const DISPENSER: &str = "minecraft:generic_3x3";
-const DOUBLE_ROW: &str = "minecraft:generic_9x2";
+const HOPPER: &str = crate::ui_layout::MACHINE5;
+const DISPENSER: &str = crate::ui_layout::MACHINE9;
+const DOUBLE_ROW: &str = crate::ui_layout::MACHINE18;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Kind {

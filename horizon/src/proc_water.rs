@@ -105,6 +105,13 @@ pub fn pump_fuel(item: &str) -> i32 {
     }
 }
 
+pub fn pump_wireless(energy: i32, charge: i64) -> i32 {
+    let limit = i64::from(PUMP_MAX_ENERGY);
+    crate::energy_machines::absorb_broadcast(i64::from(energy), limit, charge, PUMP_WPT_FACTOR, i64::MAX) as i32
+}
+
+pub const PUMP_WPT_FACTOR: i64 = 12;
+
 pub fn nutrient_value(item: &str) -> i32 {
     match item {
         "sandstorm:mineral_salt" => 25,
@@ -234,6 +241,11 @@ impl Machine for IrrigationPump {
         let mut radius = read_int(&fields.nbt, "pressureRadius");
         let mut active = read_int(&fields.nbt, "active") != 0;
 
+        if energy < PUMP_MAX_ENERGY {
+            let now = level.game_time(host).unwrap_or(0);
+            let charge = crate::energy_grid::grid().wpt_charge(host.dimension(), pos, now);
+            energy = pump_wireless(energy, charge);
+        }
         let fuel = pump_fuel(&item_id(host, &fields.items[3]));
         if fuel > 0 && energy + fuel <= PUMP_MAX_ENERGY {
             energy += fuel;

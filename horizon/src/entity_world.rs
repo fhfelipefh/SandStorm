@@ -114,6 +114,12 @@ impl Memory {
         Some(Vec3::new(read("x"), read("y"), read("z")))
     }
 
+    pub fn clear_point(&mut self, key: &str) {
+        for axis in ["x", "y", "z"] {
+            self.values.remove(&format!("{key}_{axis}").as_str().into());
+        }
+    }
+
     pub fn set_point(&mut self, key: &str, value: Vec3) {
         for (axis, component) in [("x", value.x), ("y", value.y), ("z", value.z)] {
             self.set(&format!("{key}_{axis}"), (component * 1000.0).round() as i64);

@@ -257,6 +257,67 @@ fn take_adjacent(host: &mut dyn ServerHost, level: LevelRef, pos: [i32; 3], item
     false
 }
 
+pub fn shield_radius(blueprint: Blueprint) -> i32 {
+    let [x, _, z] = blueprint.size();
+    x.max(z) / 2 + 4
+}
+
+pub fn finish(host: &mut dyn ServerHost, level: LevelRef, pos: [i32; 3], chosen: Option<usize>) -> Option<(Blueprint, usize)> {
+    let mut build = load(host, pos)?;
+    if let Some(index) = chosen {
+        build.blueprint = index % BLUEPRINTS.len();
+        build.energy = MAX_ENERGY;
+    }
+    let blueprint = build.blueprint();
+    let placements = blueprint.placements();
+    let mut placed = 0;
+    for (offset, block) in &placements {
+        let target = [pos[0] + offset[0], pos[1] + offset[1], pos[2] + offset[2]];
+        if target == pos || !level.is_loaded(host, target) {
+            continue;
+        }
+        if util::block_id(host, level, target).as_deref() == Some(*block) {
+            continue;
+        }
+        let Some(state) = host.block_state_id(block) else { continue };
+        if level.set_block(host, target, state, BlockUpdateFlags::NEIGHBORS | BlockUpdateFlags::CLIENTS) == Ok(true) {
+            placed += 1;
+        }
+    }
+    build.next = placements.len();
+    store(host, pos, build);
+    util::sound(host, util::center(pos), "minecraft:ui.toast.challenge_complete", SoundSource::Blocks, 2.0, 1.0);
+    Some((blueprint, placed))
+}
+
+pub fn cycle_blueprint(host: &mut dyn ServerHost, player: u128, pos: [i32; 3]) {
+    let Some(mut build) = load(host, pos) else { return };
+    build.cycle();
+    store(host, pos, build);
+    let blueprint = build.blueprint();
+    let [x, y, z] = blueprint.size();
+    let line = util::key_with(
+        "megastructure.sandstorm.projection_selected",
+        vec![
+            util::key(&format!("megastructure.sandstorm.{}", blueprint.id())),
+            Text::literal(format!("{x}x{y}x{z}")),
+        ],
+    );
+    util::tell(host, player, line);
+}
+
+pub fn ui_data(host: &mut dyn ServerHost, pos: [i32; 3]) -> Option<Vec<i32>> {
+    let build = load(host, pos)?;
+    let total = build.blueprint().placements().len();
+    let mut data = vec![
+        (build.blueprint % BLUEPRINTS.len()) as i32,
+        build.next as i32,
+        i32::try_from(total).unwrap_or(i32::MAX),
+    ];
+    data.extend(crate::ui_layout::split(i64::from(build.energy)));
+    Some(data)
+}
+
 pub struct ConstructorPart;
 
 #[mod_api::horizon_part]
@@ -266,19 +327,7 @@ impl BlockPart for ConstructorPart {
         if !util::sneaking(host, player) {
             return None;
         }
-        let mut build = load(host, event.click.pos)?;
-        build.cycle();
-        store(host, event.click.pos, build);
-        let blueprint = build.blueprint();
-        let [x, y, z] = blueprint.size();
-        let line = util::key_with(
-            "megastructure.sandstorm.projection_selected",
-            vec![
-                util::key(&format!("megastructure.sandstorm.{}", blueprint.id())),
-                Text::literal(format!("{x}x{y}x{z}")),
-            ],
-        );
-        util::tell(host, player, line);
+        cycle_blueprint(host, player, event.click.pos);
         Some(InteractionResult::Success)
     }
 }
@@ -304,11 +353,17 @@ impl BlockEntityPart for ConstructorTicker {
         let pos = event.pos;
         let dimension = host.dimension();
         let Some(level) = host.level(dimension) else { return };
+        let Some(mut build) = load(host, pos) else { return };
+        let placements = build.blueprint().placements();
+        if build.next >= placements.len()
+            && let Some(now) = level.game_time(host)
+        {
+            let zone = crate::gap_zones::Zone::Shield { radius: shield_radius(build.blueprint()) };
+            crate::gap_zones::publish(dimension, pos, zone, now);
+        }
         if !level.has_neighbor_signal(host, pos) {
             return;
         }
-        let Some(mut build) = load(host, pos) else { return };
-        let placements = build.blueprint().placements();
         let Some(&(offset, block)) = placements.get(build.next) else { return };
         let fields = &mut *event.entity;
         if build.energy < ENERGY_PER_TICK
@@ -350,6 +405,7 @@ impl BlockEntityPart for ConstructorTicker {
                 }
             }
             let _ = level.set_block(host, target, state, BlockUpdateFlags::NEIGHBORS | BlockUpdateFlags::CLIENTS);
+            crate::ent2_workers::builder_job(host, level, pos, target);
         }
         build.next += 1;
         store(host, pos, build);
@@ -369,7 +425,7 @@ pub fn container() -> ModContainer {
         faces: [slots.clone(), slots.clone(), slots.clone(), slots.clone(), slots.clone(), slots.clone()],
         inputs: slots,
         outputs: Vec::new(),
-        menu: Some("minecraft:generic_9x2".to_owned()),
+        menu: Some(crate::ui_layout::MACHINE18.to_owned()),
         facing: None,
     }
 }
