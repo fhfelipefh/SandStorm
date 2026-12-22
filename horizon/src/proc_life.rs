@@ -2,6 +2,7 @@ use crate::proc_common::{
     ItemSet, Machine, center, fits, item_id, level_in_place, offset, particles, put, read_int, read_int_or,
     read_tank, set_state, shrink, sound, write_int, write_tank,
 };
+use crate::ui_layout::split;
 use mod_api::item::containers::ModBlockEntityFields as Fields;
 use mod_api::{ItemKey, LevelRef, ServerHost, SpawnReason, Tag};
 
@@ -224,6 +225,7 @@ impl Machine for AmnioticIncubator {
 
 pub const CHILLER_ENERGY_COST: i32 = 50;
 pub const CHILLER_RADIUS: i32 = 64;
+pub const CHILLER_MAX_ENERGY: i32 = 500_000;
 
 pub struct CryogenicChiller;
 
@@ -257,6 +259,14 @@ impl Machine for CryogenicChiller {
             write_int(&mut fields.nbt, "active", i32::from(active));
             host.set_block_property(pos, "lit", if active { "true" } else { "false" });
         }
+        let stored = i64::from(read_int(&fields.nbt, "energy"));
+        let cost = i64::from(CHILLER_ENERGY_COST);
+        fields.data = [split(stored), split(i64::from(CHILLER_MAX_ENERGY)), split(cost)].concat();
+        fields.data.extend([CHILLER_RADIUS, i32::from(active)]);
+    }
+
+    fn admits(&self, _: usize, _: ItemKey) -> Option<bool> {
+        Some(false)
     }
 }
 

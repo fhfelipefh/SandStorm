@@ -5,8 +5,9 @@ use crate::gap_zones::{self as zones, Zone};
 use crate::proc_common::{
     Machine, block_id, center, container, declare, level_in_place, particles, read_int, read_int_or, sound, write_int,
 };
+use crate::ui_layout::split;
 use mod_api::item::containers::ModBlockEntityFields as Fields;
-use mod_api::{Compound, InteractionResult, LevelRef, Registrar, ServerHost, Text};
+use mod_api::{Compound, LevelRef, Registrar, ServerHost, Text};
 
 pub const SHIELD_CAPACITY: i32 = 1_000_000;
 pub const UPKEEP: i32 = 100;
@@ -100,25 +101,26 @@ fn defend(host: &mut dyn ServerHost, level: LevelRef, pos: [i32; 3], radius: i32
     count
 }
 
+pub fn toggle_shield(host: &mut dyn ServerHost, player: u128, pos: [i32; 3]) -> bool {
+    let Some(level) = host.player(player).and_then(|player| player.level(host)) else { return false };
+    let Some(entity) = host.block_entity(level, pos) else { return false };
+    let Some(data) = entity.data(host) else { return false };
+    let on = read_int(&data, "shieldActive") != 0;
+    let mut patch = Compound::new();
+    write_int(&mut patch, "shieldActive", i32::from(!on));
+    if entity.merge_data(host, patch).is_err() {
+        return false;
+    }
+    let message = if on { "§b[Escudo de Plasma] §cDesativado!" } else { "§b[Escudo de Plasma] §aAtivado!" };
+    crate::sys_util::action_bar(host, player, Text::literal(message));
+    true
+}
+
 pub struct PlasmaShield;
 
 impl Machine for PlasmaShield {
     fn name(&self) -> &'static str {
         "plasma_shield_generator"
-    }
-
-    fn hud(&self, data: &[i32]) -> Vec<String> {
-        let value = |index: usize| data.get(index).copied().unwrap_or(0);
-        vec![
-            format!("FE {}", value(0)),
-            format!("Escudo {}", if value(1) != 0 { "ativo" } else { "parado" }),
-            format!("Raio {}", value(2)),
-            format!("Ameaças {}", value(3)),
-        ]
-    }
-
-    fn buttons(&self) -> &'static [&'static str] {
-        &["Ligar/Desligar", "Raio"]
     }
 
     fn press(&self, button: usize, fields: &mut Fields) {
@@ -129,19 +131,6 @@ impl Machine for PlasmaShield {
             let radius = read_int_or(&fields.nbt, "shieldRadius", 48);
             write_int(&mut fields.nbt, "shieldRadius", next_radius(radius));
         }
-    }
-
-    fn sneak_use(&self, host: &mut dyn ServerHost, player: u128, pos: [i32; 3]) -> Option<InteractionResult> {
-        let level = host.player(player)?.level(host)?;
-        let entity = host.block_entity(level, pos)?;
-        let data = entity.data(host)?;
-        let on = read_int(&data, "shieldActive") != 0;
-        let mut patch = Compound::new();
-        write_int(&mut patch, "shieldActive", i32::from(!on));
-        entity.merge_data(host, patch).ok()?;
-        let message = if on { "§b[Escudo de Plasma] §cDesativado!" } else { "§b[Escudo de Plasma] §aAtivado!" };
-        crate::sys_util::action_bar(host, player, Text::literal(message));
-        Some(InteractionResult::Success)
     }
 
     fn tick(&self, host: &mut dyn ServerHost, pos: [i32; 3], fields: &mut Fields) {
@@ -173,7 +162,8 @@ impl Machine for PlasmaShield {
         write_int(&mut fields.nbt, "shieldActive", i32::from(active));
         write_int(&mut fields.nbt, "shieldRadius", radius);
         write_int(&mut fields.nbt, "threatCount", threats);
-        fields.data = vec![energy, i32::from(active), radius, threats];
+        let [low, high] = split(i64::from(energy));
+        fields.data = vec![low, high, i32::from(active), radius, threats];
     }
 }
 
@@ -182,20 +172,6 @@ pub struct HoloSpire;
 impl Machine for HoloSpire {
     fn name(&self) -> &'static str {
         "holo_tactical_spire"
-    }
-
-    fn hud(&self, data: &[i32]) -> Vec<String> {
-        let value = |index: usize| data.get(index).copied().unwrap_or(0);
-        let order = ORDERS.get(value(0) as usize).copied().unwrap_or("-");
-        vec![
-            format!("Ordem {order}"),
-            format!("Ciborgues {}", value(1)),
-            format!("Abalo {}", if value(2) != 0 { "sim" } else { "não" }),
-        ]
-    }
-
-    fn buttons(&self) -> &'static [&'static str] {
-        &ORDERS
     }
 
     fn press(&self, button: usize, fields: &mut Fields) {
@@ -227,13 +203,14 @@ impl Machine for HoloSpire {
             write_int(&mut fields.nbt, "connectedCyborgs", count);
             write_int(&mut fields.nbt, "seismicThreat", threat);
         }
-        fields.data = vec![order, count, threat];
+        let [low, high] = split(i64::from(read_int_or(&fields.nbt, "storedEnergy", SPIRE_CAPACITY)));
+        fields.data = vec![low, high, order, count, threat];
     }
 }
 
 pub fn register(r: &mut dyn Registrar) {
     for name in ["plasma_shield_generator", "holo_tactical_spire"] {
-        container(r, name, 1, "minecraft:hopper", &[0], &[0], &[0], &[0], &[0]);
+        container(r, name, 1, "sandstorm:machine1", &[0], &[0], &[0], &[0], &[0]);
     }
     declare(r, Box::new(PlasmaShield));
     declare(r, Box::new(HoloSpire));

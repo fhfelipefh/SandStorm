@@ -1,12 +1,15 @@
 use crate::clone_network_saved_data::{BlockPos, CloneNetworkSavedData};
+use crate::proc_common::{Machine, container, declare, level_in_place};
 use crate::sys_util as util;
+use crate::ui_layout::split;
+use mod_api::item::containers::ModBlockEntityFields as Fields;
 use mod_api::{
-    AttachmentCodec, AttachmentType, BlockEntityPart, BlockEntityTickEvent, BlockEntityTicksEvent, BlockPart, Compound,
-    Holder, Host, InteractionResult, ItemStack, LevelDimension, LevelRef, OnDestroyedByPlayerEvent,
-    PlayerRespawnPositionEvent, Registrar, ServerHost, SoundSource, Tag, Text, UseItemOnEvent, UseWithoutItemEvent,
+    AttachmentCodec, AttachmentType, BlockPart, Compound, Holder, HostTransaction, ItemKey, ItemStack,
+    LevelDimension, LevelRef, OnDestroyedByPlayerEvent, PlayerRespawnPositionEvent, Registrar, ServerHost,
+    SoundSource, Tag, Text,
 };
 use std::collections::BTreeMap;
-use std::sync::Mutex;
+use std::sync::{Mutex, OnceLock};
 
 pub const POD: &str = "sandstorm:quantum_sleeper_pod";
 pub const MAX_ENERGY: i32 = 100_000;
@@ -14,6 +17,10 @@ pub const GESTATION_ENERGY: i32 = 5_000;
 pub const GESTATION_NUTRIENTS: i32 = 20;
 const RECHARGE_PER_TICK: i64 = 50;
 const EQUIPMENT_SLOTS: u32 = 41;
+pub const NUTRIENT_SLOT: usize = 41;
+pub const POD_SLOTS: usize = 42;
+const BLOCK: &str = "quantum_sleeper_pod";
+const MENU: &str = "sandstorm:sleeper";
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Pod {
@@ -187,6 +194,7 @@ static VITALS: AttachmentType<Vitals> = AttachmentType {
     sync: false,
 };
 
+static NUTRIENT_KEYS: OnceLock<Vec<ItemKey>> = OnceLock::new();
 static DEATHS: Mutex<BTreeMap<u128, (BlockPos, String)>> = Mutex::new(BTreeMap::new());
 static ARRIVALS: Mutex<BTreeMap<u128, (BlockPos, String)>> = Mutex::new(BTreeMap::new());
 
@@ -253,54 +261,51 @@ fn prune(host: &mut dyn ServerHost, player: u128) -> Option<Pods> {
     Some(value)
 }
 
-fn take_inventory(host: &mut dyn ServerHost, player: u128) -> Vec<(u32, Compound)> {
+fn take_inventory(host: &mut dyn ServerHost, player: u128) -> Vec<(u32, ItemStack)> {
     let mut taken = Vec::new();
     for (slot, stack) in util::inventory(host, player) {
-        if slot >= EQUIPMENT_SLOTS {
-            continue;
-        }
-        if let Some(tag) = stack.to_nbt(host)
-            && util::set_slot(host, player, slot, None)
-        {
-            taken.push((slot, tag));
+        if slot < EQUIPMENT_SLOTS && util::set_slot(host, player, slot, None) {
+            taken.push((slot, stack));
         }
     }
     taken
 }
 
-fn restore_inventory(host: &mut dyn ServerHost, player: u128, items: &[(u32, Compound)]) {
+fn restore_inventory(host: &mut dyn ServerHost, player: u128, items: Vec<(u32, ItemStack)>) {
     let occupied: Vec<u32> = util::inventory(host, player).iter().map(|(slot, _)| *slot).collect();
-    for (slot, item) in items {
-        let Some(stack) = ItemStack::from_nbt(host, item) else { continue };
-        if occupied.contains(slot) || !util::set_slot(host, player, *slot, Some(stack.clone())) {
+    for (slot, stack) in items {
+        if occupied.contains(&slot) || !util::set_slot(host, player, slot, Some(stack.clone())) {
             util::give(host, player, stack);
         }
     }
+}
+
+fn thaw(host: &dyn ServerHost, items: &[(u32, Compound)]) -> Vec<(u32, ItemStack)> {
+    items.iter().filter_map(|(slot, item)| ItemStack::from_nbt(host, item).map(|stack| (*slot, stack))).collect()
+}
+
+fn drain_pod(host: &mut dyn ServerHost, level: LevelRef, pos: [i32; 3]) -> Vec<(u32, ItemStack)> {
+    level.load_chunk(host, [pos[0] >> 4, pos[2] >> 4]);
+    let held = util::contents(host, level, pos, EQUIPMENT_SLOTS as usize);
+    let Some(entity) = host.block_entity(level, pos) else { return Vec::new() };
+    let mut drained = Vec::new();
+    for (slot, stack) in held {
+        let slot = slot as u32;
+        let cleared = host.transaction(|host, tx| match entity.set_item_slot(host, tx, slot, None) {
+            Ok(true) => Ok(()),
+            _ => Err(()),
+        });
+        if cleared.is_ok() {
+            drained.push((slot, stack));
+        }
+    }
+    drained
 }
 
 fn move_to(host: &mut dyn ServerHost, player: u128, pos: BlockPos, dimension: &str) {
     let Some(entity) = host.player(player).map(|player| player.entity()) else { return };
     let at = [f64::from(pos.0) + 0.5, f64::from(pos.1) + 1.0, f64::from(pos.2) + 0.5];
     entity.teleport_to_level(host, dimension, at, None);
-}
-
-fn status(host: &mut dyn ServerHost, player: u128, value: Vitals, ready: bool) {
-    let line = format!(
-        "Clone pod: energy {}/{}, nutrients {}/100, clone {}",
-        value.energy,
-        MAX_ENERGY,
-        value.nutrients,
-        if ready { "ready. Sneak + use another pod to transfer." } else { "absent." }
-    );
-    util::action_bar(host, player, Text::literal(line));
-}
-
-pub fn ui_state(host: &mut dyn ServerHost, player: u128, pos: [i32; 3]) -> Option<(i32, i32, bool)> {
-    let dimension = host.dimension();
-    let mut value = prune(host, player)?;
-    let current = vitals(host, pos)?;
-    let ready = value.ensure(tuple(pos), dimension).has_clone;
-    Some((current.energy, current.nutrients, ready))
 }
 
 pub fn activate(host: &mut dyn ServerHost, player: u128, pos: [i32; 3]) {
@@ -312,10 +317,15 @@ pub fn activate(host: &mut dyn ServerHost, player: u128, pos: [i32; 3]) {
         value.ensure(tuple(pos), dimension).has_clone = true;
         util::sound(host, util::center(pos), "minecraft:block.beacon.activate", SoundSource::Blocks, 1.0, 1.2);
     }
-    let ready = value.ensure(tuple(pos), dimension).has_clone;
     save(host, player, value);
     keep_vitals(host, pos, current);
-    status(host, player, current, ready);
+}
+
+pub fn visit(host: &mut dyn ServerHost, player: u128, pos: [i32; 3]) {
+    let dimension = host.dimension();
+    let Some(mut value) = prune(host, player) else { return };
+    value.ensure(tuple(pos), dimension);
+    save(host, player, value);
 }
 
 pub fn seed(host: &mut dyn ServerHost, player: u128, pos: [i32; 3], ready: bool) {
@@ -327,31 +337,47 @@ pub fn seed(host: &mut dyn ServerHost, player: u128, pos: [i32; 3], ready: bool)
     keep_vitals(host, pos, Vitals { updated, ..Vitals::default() });
 }
 
-pub fn transfer(host: &mut dyn ServerHost, player: u128, pos: [i32; 3]) {
+pub fn transfer(host: &mut dyn ServerHost, player: u128, pos: [i32; 3], items: &mut [Option<ItemStack>]) {
     let dimension = host.dimension();
     let Some(mut value) = prune(host, player) else { return };
     let source = tuple(pos);
-    let Some((target, target_dimension)) = value.transfer_target(source, dimension) else {
+    let ready = value.transfer_target(source, dimension).and_then(|(target, target_dimension)| {
+        let level = level_of(host, &target_dimension)?;
+        level.load_chunk(host, [target.0 >> 4, target.2 >> 4]);
+        host.block_entity(level, array(target))?;
+        Some((target, target_dimension, level))
+    });
+    let Some((target, target_dimension, level)) = ready else {
         util::action_bar(host, player, Text::literal("No other pod with a ready clone in this dimension."));
         return;
     };
     let body = take_inventory(host, player);
-    let mut leftovers = Vec::new();
-    {
-        let pod = value.ensure(source, dimension);
-        leftovers.append(&mut pod.items);
-        pod.items = body;
-        pod.has_clone = true;
+    let stored = items.iter_mut().take(EQUIPMENT_SLOTS as usize);
+    let mut leftovers: Vec<ItemStack> = stored.filter_map(Option::take).collect();
+    for (slot, stack) in body {
+        match items.get_mut(slot as usize) {
+            Some(place) => *place = Some(stack),
+            None => leftovers.push(stack),
+        }
     }
-    let stored = {
-        let pod = value.ensure(target, &target_dimension);
-        pod.has_clone = false;
-        std::mem::take(&mut pod.items)
-    };
+    let pod = value.ensure(source, dimension);
+    let legacy = std::mem::take(&mut pod.items);
+    pod.has_clone = true;
+    leftovers.extend(thaw(host, &legacy).into_iter().map(|(_, stack)| stack));
+    let pod = value.ensure(target, &target_dimension);
+    pod.has_clone = false;
+    let legacy = std::mem::take(&mut pod.items);
+    let mut arriving = drain_pod(host, level, array(target));
+    arriving.extend(thaw(host, &legacy));
     save(host, player, value);
+    if let Some(menu) = host.player(player).and_then(|player| player.container_menu(host)) {
+        menu.close_container(host);
+    }
     move_to(host, player, target, &target_dimension);
-    restore_inventory(host, player, &stored);
-    give_back(host, player, &leftovers);
+    restore_inventory(host, player, arriving);
+    for stack in leftovers {
+        util::give(host, player, stack);
+    }
     util::sound(host, util::center(array(target)), "minecraft:entity.player.teleport", SoundSource::Players, 1.0, 1.2);
     util::action_bar(host, player, util::key("message.sandstorm.consciousness_transferred"));
 }
@@ -393,9 +419,11 @@ pub fn player_respawned(host: &mut dyn ServerHost, player: u128) {
     let Some(mut value) = pods(host, player) else { return };
     let pod = value.ensure(pos, &dimension);
     pod.has_clone = false;
-    let stored = std::mem::take(&mut pod.items);
+    let legacy = std::mem::take(&mut pod.items);
     save(host, player, value);
-    restore_inventory(host, player, &stored);
+    let mut stored = level_of(host, &dimension).map_or_else(Vec::new, |level| drain_pod(host, level, array(pos)));
+    stored.extend(thaw(host, &legacy));
+    restore_inventory(host, player, stored);
     util::sound(host, util::center(array(pos)), "minecraft:block.beacon.activate", SoundSource::Blocks, 1.0, 1.5);
     util::tell(
         host,
@@ -408,43 +436,6 @@ pub struct PodPart;
 
 #[mod_api::horizon_part]
 impl BlockPart for PodPart {
-    fn use_without_item(&self, host: &mut dyn ServerHost, event: &mut UseWithoutItemEvent<'_>) -> Option<InteractionResult> {
-        let player = event.click.player;
-        if util::sneaking(host, player) {
-            transfer(host, player, event.click.pos);
-        } else {
-            activate(host, player, event.click.pos);
-            crate::ui_console::open(host, player, crate::ui_console::Console::Pod, Some(event.click.pos));
-        }
-        Some(InteractionResult::Success)
-    }
-
-    fn use_item_on(&self, host: &mut dyn ServerHost, event: &mut UseItemOnEvent<'_>) -> Option<InteractionResult> {
-        let stack = event.click.stack?;
-        let item = util::item_id(host, stack);
-        let gain = nutrient_value(&item)?;
-        let player = event.click.player;
-        let pos = event.click.pos;
-        let mut current = vitals(host, pos)?;
-        if current.nutrients >= 100 {
-            return None;
-        }
-        let selected = host.player(player).and_then(|player| player.selected_slot(host))?;
-        let slot = if event.click.hand == mod_api::Hand::Main { selected as u32 } else { 40 };
-        let remaining = stack.clone().shrink(1);
-        if !util::set_slot(host, player, slot, remaining) {
-            return None;
-        }
-        current.nutrients = (current.nutrients + gain).min(100);
-        keep_vitals(host, pos, current);
-        if item == "sandstorm:potable_water_bottle"
-            && let Some(bottle) = util::stack_of(host, "minecraft:glass_bottle", 1)
-        {
-            util::give(host, player, bottle);
-        }
-        Some(InteractionResult::Success)
-    }
-
     fn on_destroyed_by_player(&self, host: &mut dyn ServerHost, event: &mut OnDestroyedByPlayerEvent<'_>) -> Option<bool> {
         let dimension = host.dimension();
         if let Some(mut value) = pods(host, event.player)
@@ -457,56 +448,117 @@ impl BlockPart for PodPart {
     }
 }
 
-pub struct PodTicker;
+pub struct SleeperPod;
 
-#[mod_api::horizon_part]
-impl BlockPart for PodTicker {}
+fn tend(host: &mut dyn ServerHost, level: LevelRef, pos: [i32; 3]) {
+    for player in level.online_players(host).unwrap_or_default() {
+        let Some(at) = player.entity().position(host) else { continue };
+        let inside = util::block_of(at);
+        if inside[0] != pos[0] || inside[2] != pos[2] || inside[1] < pos[1] || inside[1] > pos[1] + 1 {
+            continue;
+        }
+        let Some(living) = host.living(player.entity()) else { continue };
+        let Some(mut current) = vitals(host, pos) else { return };
+        let mut cured = false;
+        let ailments: Vec<_> = ["minecraft:poison", "minecraft:wither"]
+            .into_iter()
+            .filter_map(|id| host.effect_key(id))
+            .filter(|key| living.effects(host).unwrap_or_default().iter().any(|effect| effect.id == *key))
+            .collect();
+        if !ailments.is_empty() && current.heal(3, 500) {
+            for effect in ailments {
+                living.remove_effect(host, effect);
+            }
+            cured = true;
+        }
+        let healed = living.health(host).is_some_and(|health| health < 20.0)
+            && current.heal(1, 250)
+            && living.heal(host, 1.0);
+        keep_vitals(host, pos, current);
+        if cured {
+            util::action_bar(host, player.uuid(), util::key("message.sandstorm.pod_bio_cleansed"));
+        } else if healed {
+            util::action_bar(host, player.uuid(), util::key("message.sandstorm.pod_bio_healing"));
+        }
+    }
+}
 
-#[mod_api::horizon_part]
-impl BlockEntityPart for PodTicker {
-    fn block_entity_ticks(&self, _: &dyn Host, event: &mut BlockEntityTicksEvent<'_>) {
-        if event.block == POD {
-            event.ticks = true;
+fn feed(host: &mut dyn ServerHost, pos: [i32; 3], fields: &mut Fields) {
+    let Some(place) = fields.items.get_mut(NUTRIENT_SLOT) else { return };
+    let Some(stack) = place.clone() else { return };
+    let item = util::item_id(host, &stack);
+    let Some(gain) = nutrient_value(&item) else { return };
+    let Some(mut current) = vitals(host, pos) else { return };
+    if current.nutrients >= 100 {
+        return;
+    }
+    let single = stack.count() == 1;
+    *place = stack.shrink(1);
+    if single && item == "sandstorm:potable_water_bottle" {
+        *place = util::stack_of(host, "minecraft:glass_bottle", 1);
+    }
+    current.nutrients = (current.nutrients + gain).min(100);
+    keep_vitals(host, pos, current);
+}
+
+fn publish(host: &mut dyn ServerHost, level: LevelRef, pos: [i32; 3], fields: &mut Fields) {
+    let Some(current) = vitals(host, pos) else { return };
+    let dimension = host.dimension();
+    let mut clone = false;
+    let mut connected = 1;
+    for player in level.online_players(host).unwrap_or_default() {
+        let Some(value) = pods(host, player.uuid()) else { continue };
+        if let Some(pod) = value.0.iter().find(|pod| pod.pos == tuple(pos) && pod.dimension == dimension) {
+            clone |= pod.has_clone;
+            connected = connected.max(value.0.len() as i32);
+        }
+    }
+    let [energy_low, energy_high] = split(i64::from(current.energy));
+    let [max_low, max_high] = split(i64::from(MAX_ENERGY));
+    let fed = fields.items.get(NUTRIENT_SLOT).is_some_and(Option::is_some);
+    fields.data = vec![
+        energy_low,
+        energy_high,
+        max_low,
+        max_high,
+        current.nutrients,
+        i32::from(clone),
+        connected,
+        i32::from(fed),
+    ];
+}
+
+impl Machine for SleeperPod {
+    fn name(&self) -> &'static str {
+        BLOCK
+    }
+
+    fn tick(&self, host: &mut dyn ServerHost, pos: [i32; 3], fields: &mut Fields) {
+        let Some(level) = level_in_place(host) else { return };
+        let Some(now) = level.game_time(host) else { return };
+        feed(host, pos, fields);
+        if now % 10 == 0 {
+            tend(host, level, pos);
+        }
+        publish(host, level, pos, fields);
+    }
+
+    fn admits(&self, slot: usize, item: ItemKey) -> Option<bool> {
+        match slot {
+            9..36 => Some(false),
+            NUTRIENT_SLOT => NUTRIENT_KEYS.get().map(|nutrients| nutrients.contains(&item)),
+            _ => None,
         }
     }
 
-    fn block_entity_tick(&self, host: &mut dyn ServerHost, event: &mut BlockEntityTickEvent<'_>) {
-        let pos = event.pos;
-        let dimension = host.dimension();
-        let Some(level) = level_of(host, dimension) else { return };
-        let Some(now) = level.game_time(host) else { return };
-        if now % 10 != 0 {
-            return;
+    fn press_by(&self, host: &mut dyn ServerHost, player: u128, pos: [i32; 3], button: usize, fields: &mut Fields) {
+        match button {
+            0 => activate(host, player, pos),
+            1 => transfer(host, player, pos, &mut fields.items),
+            _ => return,
         }
-        for player in level.online_players(host).unwrap_or_default() {
-            let Some(at) = player.entity().position(host) else { continue };
-            let inside = util::block_of(at);
-            if inside[0] != pos[0] || inside[2] != pos[2] || inside[1] < pos[1] || inside[1] > pos[1] + 1 {
-                continue;
-            }
-            let Some(living) = host.living(player.entity()) else { continue };
-            let Some(mut current) = vitals(host, pos) else { return };
-            let mut cured = false;
-            let ailments: Vec<_> = ["minecraft:poison", "minecraft:wither"]
-                .into_iter()
-                .filter_map(|id| host.effect_key(id))
-                .filter(|key| living.effects(host).unwrap_or_default().iter().any(|effect| effect.id == *key))
-                .collect();
-            if !ailments.is_empty() && current.heal(3, 500) {
-                for effect in ailments {
-                    living.remove_effect(host, effect);
-                }
-                cured = true;
-            }
-            let healed = living.health(host).is_some_and(|health| health < 20.0)
-                && current.heal(1, 250)
-                && living.heal(host, 1.0);
-            keep_vitals(host, pos, current);
-            if cured {
-                util::action_bar(host, player.uuid(), util::key("message.sandstorm.pod_bio_cleansed"));
-            } else if healed {
-                util::action_bar(host, player.uuid(), util::key("message.sandstorm.pod_bio_healing"));
-            }
+        if let Some(level) = level_in_place(host) {
+            publish(host, level, pos, fields);
         }
     }
 }
@@ -514,8 +566,16 @@ impl BlockEntityPart for PodTicker {
 pub fn register(r: &mut dyn Registrar) {
     let block = r.block_key(POD);
     r.block_part(block, PodPart);
-    let kind = r.block_entity_type("quantum_sleeper_pod").blocks(&["quantum_sleeper_pod"]).build();
-    r.block_entity_part(&kind, PodTicker).expect("native quantum sleeper pod block entity");
+    let ids = [
+        "sandstorm:chitosan_extract",
+        "sandstorm:trehalose_sugar",
+        "sandstorm:osmolyte_glycerol",
+        "sandstorm:potable_water_bottle",
+    ];
+    let _ = NUTRIENT_KEYS.set(ids.iter().map(|id| r.item_key(id)).collect());
+    let all = [NUTRIENT_SLOT];
+    container(r, BLOCK, POD_SLOTS, MENU, &all, &all, &all, &all, &[]);
+    declare(r, Box::new(SleeperPod));
 }
 
 #[cfg(test)]

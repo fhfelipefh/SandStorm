@@ -17,10 +17,13 @@ Branch `feat/horizon-compat`, na worktree `SandStorm-horizon`. Publicado no remo
 
 Abrir o mundo `sandstorm_fresh` com a variável `SANDSTORM_SELFTEST=1` e ler as linhas `SELFTEST` em `logs/latest.log`.
 
+## Verificado na tela
+
+- Datapad e resgate de quest, ícones da aba criativa, telas das máquinas, modelos das entidades e traje.
+- Não conferidas no jogo: telas do criostato, da espiral holográfica, do escudo de plasma, da cápsula de sono e do drive quântico; barra do chefe após a morte.
+
 ## Não verificado no jogo
 
-1. Todas as telas: máquinas, datapad, terminal quântico, cápsula, estação terrestre, radar, torreta, telescópio, criogenia, ciborgues, lançador, escudo e terraformador.
-2. Modelos, texturas, escala e orientação das entidades.
 3. Cliques de itens e armas, manivela, quests e clonagem.
 4. Persistência depois de recarregar o mundo.
 5. Porta de biosfera, cura da cápsula, balde no módulo de overdrive e troca de modo da cerca.

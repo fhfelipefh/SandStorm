@@ -281,6 +281,10 @@ fn boss_bar_key(entity: EntityRef, host: &mut dyn ServerHost) -> String {
 pub fn update_boss_bar(host: &mut dyn ServerHost, entity: EntityRef, level: LevelRef, pos: Vec3, name: &str, max: f32) {
     let Some(living) = host.living(entity) else { return };
     let health = living.health(host).unwrap_or(0.0);
+    if health <= 0.0 {
+        remove_boss_bar(host, entity);
+        return;
+    }
     let key = boss_bar_key(entity, host);
     let bar = match host.boss_bar(&key) {
         Some(bar) => Some(bar),

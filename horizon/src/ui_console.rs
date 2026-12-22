@@ -19,7 +19,6 @@ const WHITE: u32 = 0xFFFF_FFFF;
 #[derive(Clone, Debug, PartialEq)]
 pub enum View {
     Datapad { chapter: u8, page: usize, statuses: String },
-    Pod { energy: i32, nutrients: i32, ready: bool },
     Station { count: i32, online: String, energy: i64 },
 }
 
@@ -27,8 +26,6 @@ pub enum View {
 pub enum Press {
     Show { chapter: u8, page: usize },
     Claim { chapter: u8, page: usize, row: usize },
-    Activate,
-    Transfer,
     Strike,
     Refresh,
 }
@@ -41,8 +38,6 @@ impl Press {
             Press::Claim { chapter, page, row } => {
                 100_000 + (i32::from(chapter) * 100 + number(page).min(99)) * 100 + number(row).min(99)
             }
-            Press::Activate => 3001,
-            Press::Transfer => 3002,
             Press::Strike => 4001,
             Press::Refresh => 4002,
         }
@@ -53,8 +48,6 @@ impl Press {
         let number = |value: i32| usize::try_from(value).ok();
         Some(match id {
             1000..2000 => Press::Show { chapter: chapter((id - 1000) / 100)?, page: number((id - 1000) % 100)? },
-            3001 => Press::Activate,
-            3002 => Press::Transfer,
             4001 => Press::Strike,
             4002 => Press::Refresh,
             100_000..200_000 => {
@@ -90,7 +83,6 @@ fn status_of(statuses: &str, index: usize) -> char {
 pub fn encode(view: &View) -> Vec<u8> {
     match view {
         View::Datapad { chapter, page, statuses } => format!("D\t{chapter}\t{page}\t{statuses}"),
-        View::Pod { energy, nutrients, ready } => format!("P\t{energy}\t{nutrients}\t{}", u8::from(*ready)),
         View::Station { count, online, energy } => format!("S\t{count}\t{online}\t{energy}"),
     }
     .into_bytes()
@@ -104,11 +96,6 @@ pub fn decode(bytes: &[u8]) -> Option<View> {
             chapter: chapter.parse().ok()?,
             page: page.parse().ok()?,
             statuses: (*statuses).to_owned(),
-        },
-        ["P", energy, nutrients, ready] => View::Pod {
-            energy: energy.parse().ok()?,
-            nutrients: nutrients.parse().ok()?,
-            ready: *ready == "1",
         },
         ["S", count, online, energy] => View::Station {
             count: count.parse().ok()?,
@@ -161,13 +148,6 @@ pub fn hit(view: &View, at: [f32; 2]) -> Option<Press> {
                 .enumerate()
                 .find(|(line, (index, _))| contains(claim_button(*line), at) && status_of(statuses, *index) == 'R')
                 .map(|(line, _)| Press::Claim { chapter, page, row: line })
-        }
-        View::Pod { .. } => {
-            if contains(LEFT, at) {
-                Some(Press::Activate)
-            } else {
-                contains(RIGHT, at).then_some(Press::Transfer)
-            }
         }
         View::Station { .. } => {
             if contains(LEFT, at) {
@@ -246,7 +226,7 @@ fn draw_datapad(host: &dyn ClientHost, event: &mut MenuScreenDrawEvent<'_>, chap
         match status {
             'R' => draw_button(event, claim_button(line), &translated(host, "gui.sandstorm.hz.datapad.claim"), 0xFF1E_8E3E),
             'C' => event.draw.text(&translated(host, "gui.sandstorm.hz.datapad.done"), [x + 214.0, y + top + 2.0], WHITE, false),
-            'L' => event.draw.text(&translated(host, "gui.sandstorm.hz.datapad.locked"), [x + 210.0, y + top + 2.0], WHITE, false),
+            'L' => event.draw.text(&translated(host, "gui.sandstorm.hz.datapad.locked"), [x + 198.0, y + top + 2.0], WHITE, false),
             _ => {}
         }
     }
@@ -256,16 +236,6 @@ fn draw_datapad(host: &dyn ClientHost, event: &mut MenuScreenDrawEvent<'_>, chap
 fn draw_view(host: &dyn ClientHost, event: &mut MenuScreenDrawEvent<'_>, view: &View) {
     match view {
         View::Datapad { chapter, page, statuses } => draw_datapad(host, event, *chapter, *page, statuses),
-        View::Pod { energy, nutrients, ready } => {
-            draw_line(event, [8.0, 24.0], &trf(host, "gui.sandstorm.hz.pod.energy", &[energy.to_string()]));
-            draw_meter(event, 35.0, i64::from(*energy), i64::from(crate::sys_clone::MAX_ENERGY), 0xFFE0_8A1E);
-            draw_line(event, [8.0, 46.0], &trf(host, "gui.sandstorm.hz.pod.nutrients", &[nutrients.to_string()]));
-            draw_meter(event, 57.0, i64::from(*nutrients), 100, 0xFF3F_BF5F);
-            let state = if *ready { "gui.sandstorm.hz.pod.ready" } else { "gui.sandstorm.hz.pod.empty" };
-            draw_line(event, [8.0, 70.0], &translated(host, state));
-            draw_button(event, LEFT, &translated(host, "gui.sandstorm.hz.pod.grow"), BUTTON);
-            draw_button(event, RIGHT, &translated(host, "gui.sandstorm.hz.pod.transfer"), BUTTON);
-        }
         View::Station { count, online, energy } => {
             draw_line(event, [8.0, 24.0], &trf(host, "gui.sandstorm.hz.station.satellites", &[count.to_string()]));
             for (line, text) in wrap(online, 40).iter().take(3).enumerate() {
@@ -310,7 +280,6 @@ fn current(host: &dyn ClientHost) -> Option<View> {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Console {
     Datapad { chapter: Option<u8>, page: usize },
-    Pod,
     Station,
 }
 
@@ -318,7 +287,6 @@ impl Console {
     fn block(self) -> Option<&'static str> {
         match self {
             Console::Datapad { .. } => None,
-            Console::Pod => Some(crate::sys_clone::POD),
             Console::Station => Some(crate::sys_satellite::GROUND_STATION),
         }
     }
@@ -337,10 +305,6 @@ impl Console {
                 let chapter = chapter.unwrap_or(focus);
                 let page = page.min(pages(chapter_quests(chapter).len(), ROWS) - 1);
                 Some(View::Datapad { chapter, page, statuses })
-            }
-            Console::Pod => {
-                let (energy, nutrients, ready) = crate::sys_clone::ui_state(host, player, pos?)?;
-                Some(View::Pod { energy, nutrients, ready })
             }
             Console::Station => {
                 let (count, online, energy) = crate::sys_satellite::ui_state(host, pos?);
@@ -388,7 +352,6 @@ fn pressed(host: &mut dyn ServerHost, player: u128, press: Press, pos: Option<[i
         (_, Some(pos)) => {
             let found = block_at(host, pos)?;
             let console = match press {
-                Press::Activate | Press::Transfer => Console::Pod,
                 Press::Strike | Press::Refresh => Console::Station,
                 _ => return None,
             };
@@ -396,11 +359,6 @@ fn pressed(host: &mut dyn ServerHost, player: u128, press: Press, pos: Option<[i
                 return None;
             }
             match press {
-                Press::Activate => crate::sys_clone::activate(host, player, pos),
-                Press::Transfer => {
-                    crate::sys_clone::transfer(host, player, pos);
-                    return None;
-                }
                 Press::Strike => crate::sys_satellite::strike(host, player, pos),
                 _ => {}
             }
@@ -466,8 +424,6 @@ mod ui_console_rules {
             Press::Show { chapter: 1, page: 0 },
             Press::Show { chapter: 5, page: 3 },
             Press::Claim { chapter: 5, page: 3, row: 7 },
-            Press::Activate,
-            Press::Transfer,
             Press::Strike,
             Press::Refresh,
         ];
@@ -483,7 +439,6 @@ mod ui_console_rules {
     fn views_round_trip_through_the_menu_data() {
         let views = [
             View::Datapad { chapter: 2, page: 1, statuses: "CROL".to_owned() },
-            View::Pod { energy: 90_000, nutrients: 40, ready: true },
             View::Station { count: 0, online: String::new(), energy: 20_000 },
         ];
         for view in views {

@@ -108,6 +108,7 @@ mod item_consumables;
 mod item_tools;
 mod block_contact;
 mod block_interact;
+mod block_menu;
 mod proc_common;
 mod proc_power;
 mod proc_furnace;
@@ -181,7 +182,10 @@ mod ui2_cryo;
 mod ui2_cyborg;
 mod ui2_driver;
 mod ui2_radar;
+mod ui2_devices;
+mod ui2_drive;
 mod ui2_shield;
+mod ui2_sleeper;
 mod ui2_storm;
 mod ui2_telescope;
 mod ui2_terraformer;
@@ -431,6 +435,10 @@ impl Hooks for SandStorm {
                 return mod_api::Flow::Cancel;
             }
             sys_quest::right_click_block(host, event.click);
+            if block_menu::open(host, event.click) {
+                *event.cancellation_result = mod_api::InteractionResult::Success;
+                return mod_api::Flow::Cancel;
+            }
         }
         mod_api::Flow::Continue
     }

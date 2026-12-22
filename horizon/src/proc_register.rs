@@ -122,6 +122,7 @@ pub fn register(r: &mut dyn Registrar) {
         ),
     };
     declare(r, Box::new(incubator));
+    container(r, "cryogenic_atmospheric_chiller", 1, "sandstorm:machine1", &[], &[], &[], &[], &[]);
     declare(r, Box::new(CryogenicChiller));
     declare(r, Box::new(SynapticCondenser));
     declare(r, Box::new(SynapticRepairer));

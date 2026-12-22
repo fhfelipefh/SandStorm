@@ -22,6 +22,11 @@ pub fn view(name: &str) -> Option<&'static dyn View> {
         "grid_monitor_console" => &crate::gap3_grid::GridView,
         "kinetic_railgun" => &crate::gap3_weapons::RailgunView,
         "electric_fence_pylon" => &crate::gap3_weapons::PylonView,
+        "cryogenic_atmospheric_chiller" => &crate::ui2_devices::ChillerView,
+        "plasma_shield_generator" => &crate::ui2_devices::PlasmaView,
+        "holo_tactical_spire" => &crate::ui2_devices::SpireView,
+        "quantum_sleeper_pod" => &crate::ui2_sleeper::SleeperView,
+        "quantum_disk_drive" => &crate::ui2_drive::DriveView,
         _ => return None,
     })
 }

@@ -1,6 +1,9 @@
+use crate::proc_common::{Machine, declare, level_in_place};
 use crate::sys_util as util;
+use crate::ui_layout::split;
+use mod_api::item::containers::ModBlockEntityFields as Fields;
 use mod_api::{
-    AttachmentCodec, AttachmentType, BlockEntityPart, BlockEntityTickEvent, BlockEntityTicksEvent, BlockPart, CanPlaceItemEvent, Compound, Holder, Host, HostTransaction, InteractionResult, ItemKey, ItemResource, ItemStack,
+    AttachmentCodec, AttachmentType, BlockEntityPart, BlockEntityTickEvent, BlockEntityTicksEvent, BlockPart, Compound, Holder, Host, HostTransaction, InteractionResult, ItemKey, ItemResource, ItemStack,
     LevelRef, LightLayer, ModContainer, Registrar, ServerHost, Tag, Text,
     UseWithoutItemEvent,
 };
@@ -11,7 +14,6 @@ pub const DRIVE: &str = "sandstorm:quantum_disk_drive";
 pub const CABLE: &str = "sandstorm:quantum_network_cable";
 pub const TERMINAL: &str = "sandstorm:quantum_access_terminal";
 pub const DRIVE_SLOTS: usize = 8;
-const MENU_SLOTS: usize = 9;
 const MAX_NODES: usize = 256;
 pub const CONTROLLER_CAPACITY: i32 = 100_000;
 const STORED_ITEMS: &str = "StoredItems";
@@ -396,28 +398,53 @@ impl BlockEntityPart for ControllerTicker {
     }
 }
 
-pub struct DrivePart {
+pub struct Drive {
     cartridges: Vec<ItemKey>,
 }
 
-#[mod_api::horizon_part]
-impl BlockPart for DrivePart {}
+pub fn drive_data(slots: &[Option<(i64, i64)>]) -> Vec<i32> {
+    let mut data: Vec<i32> = slots
+        .iter()
+        .map(|slot| slot.map_or(-1, |(stored, capacity)| (stored * 100 / capacity.max(1)).min(100) as i32))
+        .collect();
+    data.extend(split(slots.iter().flatten().map(|slot| slot.0).sum()));
+    data.extend(split(slots.iter().flatten().map(|slot| slot.1).sum()));
+    data
+}
 
-#[mod_api::horizon_part]
-impl BlockEntityPart for DrivePart {
-    fn can_place_item(&self, event: &mut CanPlaceItemEvent<'_>) -> Option<bool> {
-        Some((event.slot as usize) < DRIVE_SLOTS && self.cartridges.contains(&event.stack.item()))
+impl Machine for Drive {
+    fn name(&self) -> &'static str {
+        "quantum_disk_drive"
+    }
+
+    fn tick(&self, host: &mut dyn ServerHost, _: [i32; 3], fields: &mut Fields) {
+        let now = level_in_place(host).and_then(|level| level.game_time(host)).unwrap_or(0);
+        if !fields.data.is_empty() && now % 10 != 0 {
+            return;
+        }
+        let slots: Vec<Option<(i64, i64)>> = (0..DRIVE_SLOTS)
+            .map(|index| {
+                let stack = fields.items.get(index)?.as_ref()?;
+                let (capacity, _) = tier(&util::item_id(host, stack))?;
+                Some((stored(host, stack).iter().map(|entry| entry.1).sum(), capacity))
+            })
+            .collect();
+        fields.data = drive_data(&slots);
+    }
+
+    fn admits(&self, slot: usize, item: ItemKey) -> Option<bool> {
+        Some(slot < DRIVE_SLOTS && self.cartridges.contains(&item))
     }
 }
 
 pub fn drive_container() -> ModContainer {
     let slots: Vec<usize> = (0..DRIVE_SLOTS).collect();
     ModContainer {
-        slots: MENU_SLOTS,
+        slots: DRIVE_SLOTS,
         faces: [slots.clone(), slots.clone(), slots.clone(), slots.clone(), slots.clone(), slots.clone()],
         inputs: slots,
         outputs: Vec::new(),
-        menu: Some("minecraft:generic_9x1".to_owned()),
+        menu: Some("sandstorm:drive".to_owned()),
         facing: None,
     }
 }
@@ -426,8 +453,7 @@ pub fn register(r: &mut dyn Registrar) {
     let cartridges = TIERS.iter().map(|tier| r.item_key(tier.0)).collect();
     let drive = r.block_key(DRIVE);
     r.block_container(&drive, drive_container());
-    let drive_kind = r.block_entity_type("quantum_disk_drive").blocks(&["quantum_disk_drive"]).build();
-    r.block_entity_part(&drive_kind, DrivePart { cartridges }).expect("native quantum disk drive block entity");
+    declare(r, Box::new(Drive { cartridges }));
     let controller = r.block_key(CONTROLLER);
     r.block_part(controller, ControllerPart);
     let controller_kind =
