@@ -400,7 +400,7 @@ def sync_resources():
             target = data_dst / sub / child.name
             if child.name in SKIPPED_DATA_DIRS:
                 continue
-            if sub in TAG_ONLY_NAMESPACES and child.name != "tags":
+            if sub in TAG_ONLY_NAMESPACES and child.name not in ("tags", "recipe"):
                 continue
             if target.exists():
                 shutil.rmtree(target) if target.is_dir() else target.unlink()
