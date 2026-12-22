@@ -93,6 +93,7 @@ mod spaceship;
 mod struct_dungeon;
 mod struct_plan;
 mod struct_rooms;
+mod struct_rooms_data;
 mod struct_commands;
 mod machine;
 mod containers;

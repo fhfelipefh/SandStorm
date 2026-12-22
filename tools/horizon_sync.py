@@ -802,6 +802,35 @@ def write_recipes_rust(recipes):
     RECIPE_OUT.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
 
 
+def write_vanilla_recipes():
+    source = RES / "data" / "minecraft" / "recipe"
+    files = sorted(source.glob("*.json"))
+    rows = "".join(
+        f'    ("{path.stem}", r##"{path.read_text(encoding="utf-8").strip()}"##),\n' for path in files
+    )
+    text = f'''pub const OVERRIDES: [(&str, &str); {len(files)}] = [
+{rows}];
+
+pub fn pack_files() -> impl Iterator<Item = (String, Vec<u8>)> {{
+    OVERRIDES.iter().map(|(name, json)| (format!("recipe/minecraft:{{name}}"), json.as_bytes().to_vec()))
+}}
+
+#[cfg(test)]
+mod vanilla_recipes_rules {{
+    use super::*;
+
+    #[test]
+    fn every_java_override_is_offered_under_its_vanilla_id() {{
+        let files: Vec<(String, Vec<u8>)> = pack_files().collect();
+        assert_eq!(files.len(), OVERRIDES.len());
+        assert!(files.iter().any(|(path, _)| path == "recipe/minecraft:enchanting_table"));
+        assert!(files.iter().all(|(_, bytes)| bytes.starts_with(b"{{")));
+    }}
+}}
+'''
+    (HZ / "src" / "vanilla_recipes.rs").write_text(text, encoding="utf-8", newline="\n")
+
+
 def write_creative_tab(names):
     hidden = {name for name, info in parse_blocks().items() if info.get("block_only")}
     items = sorted((names["item"] | names["block"]) - hidden)
@@ -817,6 +846,7 @@ def main():
     sync_resources()
     recipes = parse_machine_recipes()
     write_recipes_rust(recipes)
+    write_vanilla_recipes()
     names = declared_ids()
     write_creative_tab(names)
     dropped = sanitize_tags(names) + sanitize_recipes(names)

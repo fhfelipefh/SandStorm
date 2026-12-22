@@ -2,7 +2,7 @@ use crate::loot::Stack;
 use std::collections::HashMap;
 use std::sync::OnceLock;
 
-const DATA: &str = include_str!("struct_rooms.txt");
+use crate::struct_rooms_data::DATA;
 pub const SIZE: i32 = 7;
 
 #[derive(Default)]

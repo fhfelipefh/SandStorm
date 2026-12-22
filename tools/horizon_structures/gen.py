@@ -222,5 +222,5 @@ for r in rooms:
         body=" ".join(("." if c is None else b36(c))+("" if n==1 else ":"+b36(n)) for c,n in runs)
         block=["V "+body]+v["extra"]
         if block not in seen: seen.append(block); out+=block
-open(ROOT+"/horizon/src/struct_rooms.txt","w",encoding="utf-8",newline="\n").write("\n".join(out)+"\n")
+open(ROOT+"/horizon/src/struct_rooms_data.rs","w",encoding="utf-8",newline="\n").write('pub const DATA: &str = r##"'+"\n".join(out)+'\n"##;\n')
 print(len(palette), len(rooms), sum(1 for l in out if l.startswith("V ")))
