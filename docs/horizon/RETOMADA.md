@@ -277,18 +277,9 @@ Conferir um a um; alguns já têm regras em Rust, mas não ligadas.
 3. `./gradlew test build` verde, `git status` limpo, um único push e CI verde.
 4. PR, só com aprovação explícita.
 
-## Retomando pela Orca
+## Como seguir
 
-- A worktree já aparece no Orca (`path:C:/Users/fhgam/Documents/GitHub/SandStorm-horizon`).
-- **Antes de abrir workers, confira que o agente Claude do Orca responde.** Em 2026-12-21 o modelo padrão `Free Stack` falhou com `ECONNREFUSED` e os workers com `--model sonnet` ficaram em retry ("temporary problem") até serem parados. A causa não foi confirmada.
-- Os 8 workers da run `run_23af5a300dff` foram parados e não alteraram arquivos.
-- As 4 tarefas prontas estão em `docs/horizon/tarefas/` (estruturas, block entities, entidades, eventos e comandos). Elas dividem arquivos para rodar em paralelo na mesma worktree.
-
-Prompt para colar no coordenador:
-
-```text
-/orchestration Leia docs/horizon/RETOMADA.md. Rode os 4 workers com os specs de docs/horizon/tarefas, integre, valide cargo test e ./gradlew test build, commite cada etapa e atualize o ADR-076 no Obsidian. Não faça push nem PR sem minha aprovação.
-```
+Trabalho feito por uma única sessão do Claude, com modelos oficiais da Anthropic, sem agentes nem orquestração.
 
 ## Regras que continuam valendo
 
