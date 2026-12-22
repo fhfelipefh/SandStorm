@@ -5,6 +5,10 @@
     "explosion_resistance": 0.0,
     "map_color": 19,
     "sounds": "minecraft:grass_block",
-    "occludes": false
+    "occludes": false,
+    "random_ticks": true
+  },
+  "collision_shapes": {
+    "default": []
   }
 }

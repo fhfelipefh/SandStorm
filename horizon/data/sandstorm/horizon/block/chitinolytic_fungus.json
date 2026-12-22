@@ -5,6 +5,24 @@
     "explosion_resistance": 0.0,
     "map_color": 15,
     "sounds": "minecraft:grass_block",
-    "occludes": false
+    "occludes": false,
+    "random_ticks": true
+  },
+  "state_properties": {
+    "age": {
+      "type": "enum",
+      "values": [
+        "0",
+        "1",
+        "2",
+        "3"
+      ]
+    }
+  },
+  "default_state": {
+    "age": "0"
+  },
+  "collision_shapes": {
+    "default": []
   }
 }

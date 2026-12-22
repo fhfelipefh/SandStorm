@@ -90,12 +90,73 @@ mod colossal_castle;
 mod fuel_silo;
 mod ruins;
 mod spaceship;
+mod struct_dungeon;
+mod struct_plan;
+mod struct_rooms;
+mod struct_commands;
 mod machine;
 mod containers;
 mod recipe;
 mod recipes_data;
 mod runtime;
+mod item_fx;
+mod item_weapons;
+mod item_sim;
+mod item_suit;
+mod item_consumables;
+mod item_tools;
+mod block_contact;
+mod block_interact;
+mod proc_common;
+mod proc_power;
+mod proc_furnace;
+mod proc_machines;
+mod proc_water;
+mod proc_life;
+mod proc_synaptic;
+mod proc_excavation;
+mod proc_register;
+mod energy_grid;
+mod energy_machines;
+mod energy_nbt;
+mod energy_parts;
+mod energy_suit;
 
+mod entity_hooks;
+mod entity_hostiles;
+mod entity_input;
+mod entity_interact;
+mod entity_mobs;
+mod entity_mounts;
+mod entity_projectiles;
+mod entity_rules;
+mod entity_sandworm;
+mod entity_world;
+mod event_world;
+mod event_emp;
+mod event_weather;
+mod event_seismic;
+mod event_suit;
+mod event_fused_suit;
+mod event_restrictions;
+mod event_fauna;
+mod command_sandstorm;
+mod more_capsule;
+mod more_common;
+mod more_devices;
+mod more_gateway;
+mod more_hooks;
+mod more_inventory;
+mod more_piston_structure;
+mod more_pistons;
+mod more_pipes;
+mod more_plants;
+mod more_trap_tools;
+mod more_traps;
+mod more_transponder;
+mod more_uplink;
+mod more_vault;
+mod more_weapons;
 use mod_api::{self, ChunkLoadEvent, DataPackFilesEvent, Hooks, RegistrationContext, Registrar, ServerHost, ServerTickEvent};
 use runtime::{ChemicalRefineryPart, DesalinationPart, HydroponicPart, MachineConfig, MachinePart};
 
@@ -105,12 +166,32 @@ const MACHINES: &[MachineConfig] = &[
     MachineConfig { name: "material_deconstructor", max_progress: 50, input0: 0, input1: None, output: 1, battery: 2 },
 ];
 
+mod sys_clone;
+mod sys_megastructure;
+mod sys_morphing;
+mod sys_quest;
+mod sys_satellite;
+mod sys_storage;
+mod sys_util;
+
 #[derive(Default)]
 struct SandStorm;
 
 #[mod_api::horizon_mod]
 impl Hooks for SandStorm {
     fn server_tick(&self, host: &mut dyn ServerHost, _event: &mut ServerTickEvent<'_>) {
+        item_sim::tick(host);
+        block_contact::tick(host);
+        block_interact::tick(host);
+        event_restrictions::apply_game_rules(host);
+        event_weather::tick(host);
+        event_seismic::tick(host);
+        event_fused_suit::tick(host);
+        event_suit::tick(host);
+        event_fauna::tick(host);
+        event_emp::tick(host);
+        sys_quest::server_tick(host);
+        more_hooks::tick(host);
         for (command, attempts) in loot::drain_batch() {
             if !host.commands().run_command(&command) {
                 loot::requeue(command, attempts);
@@ -118,13 +199,59 @@ impl Hooks for SandStorm {
         }
     }
 
+    fn block_step_on(&self, event: &mut mod_api::BlockStepOnEvent<'_>) {
+        block_contact::stepped(event.dimension, event.entity, event.position);
+        more_hooks::stepped(event.dimension, event.entity, event.position);
+    }
+
+    fn living_entity_use_item_finish(&self, host: mod_api::HostSide, event: &mut mod_api::LivingEntityUseItemFinishEvent<'_>) {
+        item_consumables::finish(host, event);
+    }
+
     fn data_pack_files(&self, _: &mut dyn ServerHost, event: &mut DataPackFilesEvent<'_>) {
         event.files.extend(vanilla_recipes::pack_files());
+    }
+
+    fn level_load(&self, host: &mut dyn ServerHost, event: &mut mod_api::LevelLoadEvent<'_>) {
+        spaceship::on_level_load(host, event.dimension);
+    }
+
+    fn server_started(&self, host: &mut dyn ServerHost, _: &mut mod_api::ServerStartedEvent) {
+        spaceship::on_server_started(host);
+    }
+
+    fn player_respawn_position(&self, host: &mut dyn ServerHost, event: &mut mod_api::PlayerRespawnPositionEvent<'_>) {
+        spaceship::on_respawn_position(host, event);
+        sys_clone::respawn_position(host, event);
+    }
+
+    fn player_spawn_location(&self, host: &mut dyn ServerHost, event: &mut mod_api::PlayerSpawnLocationEvent<'_>) {
+        spaceship::on_spawn_location(host, event);
+    }
+
+    fn register_commands(&self, _: &mut dyn ServerHost, event: &mut mod_api::RegisterCommandsEvent<'_>) {
+        event.commands.extend(struct_commands::usages());
+        event.commands.extend(command_sandstorm::commands());
+    }
+
+    fn run_mod_command(&self, host: &mut dyn ServerHost, event: &mut mod_api::RunModCommandEvent<'_>) -> mod_api::Flow {
+        if command_sandstorm::run(host, event.source, event.command) {
+            return mod_api::Flow::Cancel;
+        }
+        if struct_commands::run(host, event.command) {
+            mod_api::Flow::Cancel
+        } else {
+            mod_api::Flow::Continue
+        }
     }
 
     fn chunk_load(&self, host: &mut dyn ServerHost, event: &mut ChunkLoadEvent<'_>) {
         spaceship::on_chunk_load(host, event);
         ruins::on_chunk_load(host, event);
+    }
+
+    fn mob_killed(&self, host: &mut dyn ServerHost, event: &mut mod_api::MobKilledEvent<'_>) {
+        sys_quest::mob_killed(host, event.player, event.kind);
     }
 
     fn register(&self, r: &mut dyn Registrar, _: &RegistrationContext) {
@@ -143,6 +270,15 @@ impl Hooks for SandStorm {
         r.block_entity_part(&desalination, DesalinationPart::new())
             .expect("native desalination block entity");
         containers::register(r);
+        item_fx::register(r);
+        item_weapons::register(r);
+        item_suit::register(r);
+        item_consumables::register(r);
+        item_tools::register(r);
+        block_contact::register(r);
+        block_interact::register(r);
+        proc_register::register(r);
+        energy_parts::register(r);
         let generator = terrain::DesertPlanet {
             sand: r.block_key("minecraft:sand"),
             sandstone: r.block_key("minecraft:sandstone"),
@@ -151,6 +287,166 @@ impl Hooks for SandStorm {
             bedrock: r.block_key("minecraft:bedrock"),
         };
         r.register_chunk_generator("desert_planet", generator);
+        sys_quest::register(r);
+        sys_clone::register(r);
+        sys_satellite::register(r);
+        sys_storage::register(r);
+        sys_megastructure::register(r);
+        sys_morphing::register(r);
+        entity_hooks::register(r);
+        more_hooks::register(r);
+    }
+
+    fn server_stopped(&self, _: &mut dyn ServerHost, _: &mut mod_api::ServerStoppedEvent) {
+        event_weather::reset();
+        event_seismic::reset();
+        event_suit::reset();
+        item_sim::reset();
+        block_contact::reset();
+        block_interact::reset();
+        event_fused_suit::reset();
+        event_restrictions::reset();
+        event_fauna::reset();
+        event_emp::reset();
+        more_hooks::reset();
+    }
+
+    fn menu_clicked(&self, host: &mut dyn ServerHost, event: &mut mod_api::MenuClickedEvent) {
+        more_capsule::clicked(host, event);
+    }
+
+    fn menu_closed(&self, _: &mut dyn ServerHost, event: &mut mod_api::MenuClosedEvent) {
+        more_capsule::closed(event);
+    }
+
+    fn right_click_block(&self, host: mod_api::HostSide, event: &mut mod_api::RightClickBlockEvent<'_>) -> mod_api::Flow {
+        if let mod_api::HostSide::Server(host) = host {
+            if event_restrictions::refuse_block_use(host, event.click.player, event.click.pos, event.click.stack) {
+                *event.cancellation_result = mod_api::InteractionResult::Fail;
+                return mod_api::Flow::Cancel;
+            }
+            sys_quest::right_click_block(host, event.click);
+        }
+        mod_api::Flow::Continue
+    }
+
+    fn right_click_item(&self, host: mod_api::HostSide, event: &mut mod_api::RightClickItemEvent<'_>) -> mod_api::Flow {
+        if let mod_api::HostSide::Server(host) = host {
+            if event_restrictions::refuse_item_use(host, event.click.player, event.click.stack) {
+                *event.cancellation_result = mod_api::InteractionResult::Fail;
+                return mod_api::Flow::Cancel;
+            }
+        }
+        mod_api::Flow::Continue
+    }
+
+    fn break_block(&self, host: &mut dyn ServerHost, event: &mut mod_api::BreakBlockEvent<'_>) -> mod_api::Flow {
+        more_hooks::broke(host, event);
+        if let Some(block) = mod_api::prelude::BlockStatesHost::block_state_string(host, event.state) {
+            let name = block.split('[').next().unwrap_or_default();
+            event_restrictions::drop_sand_for_creative(host, event.pos, name);
+        }
+        mod_api::Flow::Continue
+    }
+
+    fn finalize_spawn(&self, host: &dyn mod_api::Host, event: &mut mod_api::FinalizeSpawnEvent<'_>) -> mod_api::Flow {
+        if event_restrictions::suppresses_spawn(event.dimension, event.kind, event.reason)
+            && event_world::is_sandstorm_host(host)
+        {
+            event.spawn_cancelled = true;
+        }
+        mod_api::Flow::Continue
+    }
+
+    fn entity_join_level(&self, host: &mut dyn ServerHost, event: &mut mod_api::EntityJoinLevelEvent<'_>) -> mod_api::Flow {
+        if event_restrictions::suppresses_join(event.kind) && event_world::is_sandstorm_world(host) {
+            return mod_api::Flow::Cancel;
+        }
+        entity_mobs::on_join(host, event);
+        mod_api::Flow::Continue
+    }
+
+    fn entity_tick_listened(&self, _: &mut dyn ServerHost, event: &mut mod_api::EntityTickListenedEvent) {
+        event.listened = true;
+    }
+
+    fn entity_tick_post(&self, host: &mut dyn ServerHost, event: &mut mod_api::EntityTickPostEvent<'_>) {
+        entity_hooks::on_tick(host, event.kind, event.entity);
+    }
+
+    fn entity_interact(&self, host: mod_api::HostSide, event: &mut mod_api::EntityInteractEvent<'_>) -> Option<mod_api::InteractionResult> {
+        let host = match host {
+            mod_api::HostSide::Server(server) => {
+                if let Some(result) = more_hooks::entity_interact(&mut *server, event) {
+                    return Some(result);
+                }
+                mod_api::HostSide::Server(server)
+            }
+            other => other,
+        };
+        entity_interact::on_interact(host, event)
+    }
+
+    fn living_incoming_damage(&self, _: &mut dyn mod_api::LevelRandomHost, event: &mut mod_api::LivingIncomingDamageEvent<'_>) -> mod_api::Flow {
+        if entity_mobs::on_incoming_damage(event) {
+            return mod_api::Flow::Cancel;
+        }
+        mod_api::Flow::Continue
+    }
+
+    fn living_death(&self, host: &mut dyn ServerHost, event: &mut mod_api::LivingDeathEvent<'_>) -> mod_api::Flow {
+        entity_mobs::on_death(host, event);
+        mod_api::Flow::Continue
+    }
+
+    fn living_drops(&self, host: &mut dyn ServerHost, event: &mut mod_api::LivingDropsEvent<'_>) -> mod_api::Flow {
+        entity_mobs::on_drops(host, event);
+        mod_api::Flow::Continue
+    }
+
+    fn hears_projectile_impacts(&self, _: &dyn mod_api::Host, event: &mut mod_api::HearsProjectileImpactsEvent) {
+        event.hears = true;
+    }
+
+    fn projectile_impact(&self, host: &mut dyn ServerHost, event: &mut mod_api::ProjectileImpactEvent<'_>) -> mod_api::Flow {
+        entity_projectiles::on_impact(host, event);
+        more_hooks::projectile_impact(host, event);
+        mod_api::Flow::Continue
+    }
+
+    fn client_tick_post(&self, host: &mut dyn mod_api::ClientHost, _: &mut mod_api::ClientTickPostEvent) {
+        entity_input::on_client_tick(host);
+    }
+
+    fn player_logged_in(&self, host: &mut dyn ServerHost, event: &mut mod_api::PlayerLoggedInEvent<'_>) {
+        event_fused_suit::logged_in(event.player);
+        sys_quest::player_logged_in(host, event.player);
+    }
+
+    fn player_logged_out(&self, _: &mut dyn ServerHost, event: &mut mod_api::PlayerLoggedOutEvent<'_>) {
+        event_fused_suit::logged_out(event.player);
+        sys_quest::player_logged_out(event.player);
+    }
+
+    fn player_died(&self, host: &mut dyn ServerHost, event: &mut mod_api::PlayerDiedEvent<'_>) {
+        event_fused_suit::died(host, event.player);
+        sys_clone::player_died(host, event.player);
+    }
+
+    fn player_respawned(&self, host: &mut dyn ServerHost, event: &mut mod_api::PlayerRespawnedEvent<'_>) {
+        event_fused_suit::respawned(host, event.player);
+        sys_clone::player_respawned(host, event.player);
+    }
+
+    fn player_changed_dimension(&self, host: &mut dyn ServerHost, event: &mut mod_api::PlayerChangedDimensionEvent<'_>) {
+        event_restrictions::changed_dimension(host, event.player, event.to);
+    }
+
+    fn player_bed_enter(&self, host: &mut dyn ServerHost, event: &mut mod_api::PlayerBedEnterEvent<'_>) -> mod_api::Flow {
+        if event_restrictions::refuse_sleep(host, event.player) {
+            return mod_api::Flow::Cancel;
+        }
+        mod_api::Flow::Continue
     }
 }
 mod abandoned_excavation_hive_dungeon_test;

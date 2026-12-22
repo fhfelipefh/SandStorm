@@ -1,4 +1,5 @@
-use mod_api::{BlockEdit, BlockRun, BlockState, ChunkLoadEvent, Heightmap, ServerHost};
+use crate::struct_plan::Plan;
+use mod_api::{ChunkLoadEvent, Heightmap, ServerHost};
 
 pub const OUTPOST_RARITY: u64 = 180;
 pub const BUNKER_RARITY: u64 = 135;
@@ -157,127 +158,165 @@ pub fn chunk_of(pos: [i32; 3]) -> [i32; 2] {
     [pos[0] >> 4, pos[2] >> 4]
 }
 
-fn resolve(host: &mut dyn ServerHost, palette: &mut Vec<BlockState>, names: &mut Vec<&'static str>, name: &'static str) -> Option<u32> {
-    if let Some(index) = names.iter().position(|known| *known == name) {
-        return Some(index as u32);
-    }
-    let state = host.block_state_id(name)?;
-    palette.push(state);
-    names.push(name);
-    Some((palette.len() - 1) as u32)
-}
-
-fn place_cells(host: &mut dyn ServerHost, chunk: [i32; 2], center: [i32; 3], cells: &[Cell]) {
-    let mut palette = Vec::new();
-    let mut names = Vec::new();
-    let mut runs = Vec::new();
-    for cell in cells {
-        let pos = [center[0] + cell.offset[0], center[1] + cell.offset[1], center[2] + cell.offset[2]];
-        if chunk_of(pos) != chunk {
-            continue;
-        }
-        if let Some(index) = resolve(host, &mut palette, &mut names, cell.block) {
-            runs.push(BlockRun { x: pos[0], z: pos[2], y: pos[1], height: 1, surface: None, block: index, only: None });
-        }
-    }
-    if !runs.is_empty() {
-        let _ = host.edit_blocks("minecraft:overworld", &BlockEdit { palette, filters: Vec::new(), runs });
-    }
-}
-
 pub const NEIGHBOR_RADIUS: i32 = 3;
+pub const SPACESHIP_EXCLUSION: i32 = 192;
+const MAX_PENDING: usize = 64;
+const OVERWORLD: &str = "minecraft:overworld";
+
+struct Pending {
+    chunk: [i32; 2],
+    kind: RuinKind,
+    hash: u64,
+    surface_y: i32,
+    cliff: Option<([i32; 3], crate::petra_facade::Facing)>,
+}
+
+static PENDING: std::sync::Mutex<Vec<Pending>> = std::sync::Mutex::new(Vec::new());
+
+pub fn near_spaceship(x: i32, z: i32) -> bool {
+    let (dx, dz) = (x - crate::spaceship::CABIN_X, z - crate::spaceship::CABIN_Z);
+    dx * dx + dz * dz <= SPACESHIP_EXCLUSION * SPACESHIP_EXCLUSION
+}
+
+pub fn chunk_hash(chunk: [i32; 2], world_seed: i64) -> u64 {
+    hash64(pack_chunk(chunk[0], chunk[1]) ^ world_seed as u64)
+}
 
 pub fn on_chunk_load(host: &mut dyn ServerHost, event: &mut ChunkLoadEvent<'_>) {
-    if event.dimension != "minecraft:overworld" || !event.new {
+    if event.dimension != OVERWORLD {
         return;
     }
-    for dx in -NEIGHBOR_RADIUS..=NEIGHBOR_RADIUS {
-        for dz in -NEIGHBOR_RADIUS..=NEIGHBOR_RADIUS {
-            place_ruin_portion(host, event.chunk, [event.chunk[0] + dx, event.chunk[1] + dz]);
+    if event.new {
+        if let Some(pending) = survey(host, event.chunk) {
+            if let Ok(mut queue) = PENDING.lock() {
+                if queue.len() >= MAX_PENDING {
+                    queue.remove(0);
+                }
+                queue.push(pending);
+            }
         }
+    }
+    for pending in take_ready(host, event.chunk) {
+        generate(host, pending);
     }
 }
 
-fn place_ruin_portion(host: &mut dyn ServerHost, target: [i32; 2], origin_chunk: [i32; 2]) {
-    let [cx, cz] = origin_chunk;
+fn survey(host: &mut dyn ServerHost, chunk: [i32; 2]) -> Option<Pending> {
+    let [cx, cz] = chunk;
     if cx * cx + cz * cz < MIN_CHUNK_DISTANCE_SQUARED {
-        return;
-    }
-    let hash = hash64(pack_chunk(cx, cz));
-    let roll = java_roll(hash);
-    if !is_candidate_roll(roll) {
-        return;
+        return None;
     }
     let sample_x = cx * 16 + 8;
     let sample_z = cz * 16 + 8;
-    if !is_desert(host, sample_x, sample_z) {
-        return;
+    if near_spaceship(sample_x, sample_z) {
+        return None;
     }
-    let Ok(heights) = host.surface_heights("minecraft:overworld", &[(sample_x, sample_z)], Heightmap::MotionBlocking) else {
-        return;
-    };
-    let Some(surface_y) = heights.first().copied().flatten() else {
-        return;
-    };
+    let level = host.level(OVERWORLD)?;
+    let hash = chunk_hash(chunk, level.seed(host)?);
+    let roll = java_roll(hash);
+    if !is_candidate_roll(roll) || !is_desert(host, sample_x, sample_z) {
+        return None;
+    }
+    let surface_y = surface_at(host, sample_x, sample_z)? - 1;
     let mut kind = ruin_kind(roll, surface_y);
     let mut cliff = None;
     if kind == RuinKind::Petra {
-        cliff = find_cliff(host, origin_chunk);
+        cliff = find_cliff(host, chunk);
         if cliff.is_none() {
             kind = ruin_kind_from(roll, surface_y, true);
         }
     }
-    match kind {
+    (kind != RuinKind::None).then_some(Pending { chunk, kind, hash, surface_y, cliff })
+}
+
+fn surface_at(host: &mut dyn ServerHost, x: i32, z: i32) -> Option<i32> {
+    host.surface_heights(OVERWORLD, &[(x, z)], Heightmap::MotionBlocking).ok()?.first().copied().flatten()
+}
+
+fn footprint_loaded(host: &mut dyn ServerHost, chunk: [i32; 2]) -> bool {
+    let side = -NEIGHBOR_RADIUS..=NEIGHBOR_RADIUS;
+    let columns: Vec<(i32, i32)> = side
+        .clone()
+        .flat_map(|dx| side.clone().map(move |dz| ((chunk[0] + dx) * 16 + 8, (chunk[1] + dz) * 16 + 8)))
+        .collect();
+    let Ok(heights) = host.surface_heights(OVERWORLD, &columns, Heightmap::MotionBlocking) else {
+        return false;
+    };
+    is_footprint_loaded(
+        |x, z| {
+            columns
+                .iter()
+                .position(|c| (c.0 >> 4, c.1 >> 4) == (x, z))
+                .is_some_and(|i| heights.get(i).copied().flatten().is_some())
+        },
+        chunk,
+    )
+}
+
+fn take_ready(host: &mut dyn ServerHost, loaded: [i32; 2]) -> Vec<Pending> {
+    let near: Vec<[i32; 2]> = match PENDING.lock() {
+        Ok(queue) => queue
+            .iter()
+            .map(|p| p.chunk)
+            .filter(|c| (c[0] - loaded[0]).abs() <= NEIGHBOR_RADIUS && (c[1] - loaded[1]).abs() <= NEIGHBOR_RADIUS)
+            .collect(),
+        Err(_) => return Vec::new(),
+    };
+    let complete: Vec<[i32; 2]> = near.into_iter().filter(|c| footprint_loaded(host, *c)).collect();
+    let Ok(mut queue) = PENDING.lock() else { return Vec::new() };
+    let (ready, waiting): (Vec<Pending>, Vec<Pending>) = queue.drain(..).partition(|p| complete.contains(&p.chunk));
+    *queue = waiting;
+    ready
+}
+
+fn set_cells(plan: &mut Plan, center: [i32; 3], cells: &[Cell]) {
+    for cell in cells {
+        plan.set([center[0] + cell.offset[0], center[1] + cell.offset[1], center[2] + cell.offset[2]], cell.block);
+    }
+}
+
+fn generate(host: &mut dyn ServerHost, pending: Pending) {
+    let Pending { chunk, kind, hash, surface_y, cliff } = pending;
+    let roll = java_roll(hash);
+    let (sample_x, sample_z) = (chunk[0] * 16 + 8, chunk[1] * 16 + 8);
+    let spec = dungeon_spec(kind, hash);
+    let plan = match kind {
         RuinKind::Petra => {
-            if let Some((entrance, facing)) = cliff {
-                let cells = crate::petra_dungeon::petra_cells(facing, hash);
-                place_cells(host, target, entrance, &cells);
-            }
+            let Some((entrance, facing)) = cliff else { return };
+            let mut surface = |x: i32, z: i32, host: &mut dyn ServerHost| surface_at(host, x, z);
+            crate::struct_dungeon::petra(host, entrance, facing, hash, &mut surface)
         }
         RuinKind::Outpost => {
             let roof_y = surface_y - bury_depth(sample_x, sample_z);
             let center = [sample_x, roof_y - 5, sample_z];
-            place_cells(host, target, center, &outpost_cells(roll));
-            let caps: Vec<Cell> = (-5..=5)
-                .flat_map(|dx| (-5..=5).flat_map(move |dz| (1..=(surface_y - roof_y)).map(move |h| Cell { offset: [dx, h + 5, dz], block: "minecraft:sand" })))
-                .collect();
-            place_cells(host, target, center, &caps);
-            if target == origin_chunk {
-                enqueue_outpost_contents(center, roll);
+            let mut plan = Plan::default();
+            set_cells(&mut plan, center, &outpost_cells(roll));
+            for dx in -5..=5 {
+                for dz in -5..=5 {
+                    for y in roof_y + 1..=surface_y {
+                        plan.set([sample_x + dx, y, sample_z + dz], "minecraft:sand");
+                    }
+                }
             }
+            enqueue_outpost_contents(center, roll);
+            plan
         }
         RuinKind::Bunker => {
             let center = [sample_x, bunker_y(hash), sample_z];
-            place_cells(host, target, center, &crate::ancient_bunker::bunker_cells());
-            if target == origin_chunk {
-                enqueue_bunker_contents(center, hash);
-            }
+            let mut plan = Plan::default();
+            set_cells(&mut plan, center, &crate::ancient_bunker::bunker_cells());
+            enqueue_bunker_contents(center, hash);
+            plan
         }
-        RuinKind::ComplexBunker => {
-            let width = 3 + ((hash >> 26) % 4) as usize;
-            let depth = 3 + ((hash >> 30) % 4) as usize;
-            let y = -52 + ((hash >> 20) % 33) as i32;
-            let cells = crate::dungeon_shell::build_grid(&crate::bunker_catalog::components(), crate::bunker_catalog::entrance(), width, depth, hash);
-            place_cells(host, target, [sample_x, y, sample_z], &cells);
+        _ => {
+            let Some((dungeon, spec)) = spec else { return };
+            let origin = [sample_x, spec.base_y, sample_z];
+            let mut templates = crate::struct_dungeon::template_loader(host);
+            crate::struct_dungeon::build(dungeon, origin, spec.floors, spec.width, spec.depth, hash, &mut templates)
         }
-        RuinKind::MilitaryLab => {
-            let spec = DungeonSpec { base_y: -48 - ((hash >> 16) % 10) as i32, floors: 3 + ((hash >> 20) % 2) as usize, width: 4 + ((hash >> 24) % 3) as usize, depth: 4 + ((hash >> 28) % 3) as usize };
-            place_floors(host, target, [sample_x, sample_z], spec, hash, crate::military_lab_catalog::components(), crate::military_lab_catalog::entrance());
-        }
-        RuinKind::CryoVault => {
-            let spec = DungeonSpec { base_y: -48 - ((hash >> 15) % 10) as i32, floors: 3 + ((hash >> 19) % 2) as usize, width: 4 + ((hash >> 23) % 3) as usize, depth: 4 + ((hash >> 27) % 3) as usize };
-            place_floors(host, target, [sample_x, sample_z], spec, hash, crate::cryo_vault_catalog::components(), crate::cryo_vault_catalog::entrance());
-        }
-        RuinKind::MultifloorRepository => {
-            let spec = DungeonSpec { base_y: -28 - ((hash >> 18) % 15) as i32, floors: 2 + ((hash >> 22) % 3) as usize, width: 3 + ((hash >> 26) % 3) as usize, depth: 3 + ((hash >> 30) % 3) as usize };
-            place_floors(host, target, [sample_x, sample_z], spec, hash, crate::millennial_repository_catalog::components(), crate::millennial_repository_catalog::entrance());
-        }
-        RuinKind::ExcavationHive => {
-            let spec = DungeonSpec { base_y: -35 - ((hash >> 17) % 15) as i32, floors: 3 + ((hash >> 21) % 2) as usize, width: 4 + ((hash >> 25) % 2) as usize, depth: 4 + ((hash >> 29) % 2) as usize };
-            place_floors(host, target, [sample_x, sample_z], spec, hash, crate::excavation_hive_catalog::components(), crate::excavation_hive_catalog::entrance());
-        }
-        _ => {}
-    }
+    };
+    crate::struct_plan::place(host, plan.cells.iter());
+    crate::struct_plan::queue_contents(&plan, |_| true);
 }
 
 pub fn desert_probe_command(x: i32, z: i32) -> String {
@@ -321,12 +360,19 @@ pub struct DungeonSpec {
     pub depth: usize,
 }
 
-fn place_floors(host: &mut dyn ServerHost, target: [i32; 2], xz: [i32; 2], spec: DungeonSpec, hash: u64, components: Vec<crate::wfc::DungeonComponent>, entrance: crate::wfc::DungeonComponent) {
-    for floor in 0..spec.floors {
-        let cells = crate::dungeon_shell::build_grid(&components, entrance, spec.width, spec.depth, hash ^ floor as u64);
-        let y = spec.base_y + floor as i32 * crate::dungeon_shell::ROOM_SIZE;
-        place_cells(host, target, [xz[0], y, xz[1]], &cells);
-    }
+pub fn dungeon_spec(kind: RuinKind, hash: u64) -> Option<(crate::struct_dungeon::Kind, DungeonSpec)> {
+    use crate::struct_dungeon::Kind;
+    let part = |shift: u32, modulus: u64| (java_roll(hash >> shift) % modulus) as usize;
+    let signed = |shift: u32, modulus: u64| part(shift, modulus) as i32;
+    let (dungeon, base_y, floors, width, depth) = match kind {
+        RuinKind::ComplexBunker => (Kind::Bunker, -52 + signed(20, 33), 1, 3 + part(26, 4), 3 + part(30, 4)),
+        RuinKind::MilitaryLab => (Kind::MilitaryLab, -48 - signed(16, 10), 3 + part(20, 2), 4 + part(24, 3), 4 + part(28, 3)),
+        RuinKind::CryoVault => (Kind::CryoVault, -48 - signed(15, 10), 3 + part(19, 2), 4 + part(23, 3), 4 + part(27, 3)),
+        RuinKind::MultifloorRepository => (Kind::Repository, -28 - signed(18, 15), 2 + part(22, 3), 3 + part(26, 3), 3 + part(30, 3)),
+        RuinKind::ExcavationHive => (Kind::Hive, -35 - signed(17, 15), 3 + part(21, 2), 4 + part(25, 2), 4 + part(29, 2)),
+        _ => return None,
+    };
+    Some((dungeon, DungeonSpec { base_y, floors, width, depth }))
 }
 
 pub fn find_cliff(host: &mut dyn ServerHost, chunk: [i32; 2]) -> Option<([i32; 3], crate::petra_facade::Facing)> {
@@ -440,6 +486,27 @@ mod abandoned_outpost_generator_rules {
             total += batch.len();
         }
         assert_eq!(total, 7);
+    }
+
+    #[test]
+    fn crash_site_keeps_ruins_away() {
+        assert!(near_spaceship(0, 4));
+        assert!(near_spaceship(192, 4));
+        assert!(!near_spaceship(200, 200));
+    }
+
+    #[test]
+    fn world_seed_changes_the_chunk_roll() {
+        assert_ne!(chunk_hash([10, 10], 1), chunk_hash([10, 10], 2));
+    }
+
+    #[test]
+    fn dungeon_specs_follow_java_ranges() {
+        for seed in 0..300u64 {
+            let (_, spec) = dungeon_spec(RuinKind::MilitaryLab, hash64(seed)).unwrap();
+            assert!((-57..=-48).contains(&spec.base_y));
+            assert!((3..=4).contains(&spec.floors) && (4..=6).contains(&spec.width));
+        }
     }
 
     #[test]

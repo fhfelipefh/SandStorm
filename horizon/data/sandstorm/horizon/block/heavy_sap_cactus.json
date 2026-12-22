@@ -5,6 +5,67 @@
     "explosion_resistance": 1.2,
     "map_color": 27,
     "sounds": "minecraft:white_wool",
-    "occludes": false
+    "occludes": false,
+    "random_ticks": true
+  },
+  "state_properties": {
+    "sap_level": {
+      "type": "enum",
+      "values": [
+        "0",
+        "1",
+        "2",
+        "3"
+      ]
+    },
+    "age": {
+      "type": "enum",
+      "values": [
+        "0",
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6",
+        "7",
+        "8",
+        "9",
+        "10",
+        "11",
+        "12",
+        "13",
+        "14",
+        "15"
+      ]
+    }
+  },
+  "default_state": {
+    "sap_level": "0",
+    "age": "0"
+  },
+  "shapes": {
+    "default": [
+      [
+        0.0625,
+        0.0,
+        0.0625,
+        0.9375,
+        1.0,
+        0.9375
+      ]
+    ]
+  },
+  "collision_shapes": {
+    "default": [
+      [
+        0.0625,
+        0.0,
+        0.0625,
+        0.9375,
+        1.0,
+        0.9375
+      ]
+    ]
   }
 }

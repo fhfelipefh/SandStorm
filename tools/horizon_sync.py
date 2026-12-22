@@ -102,6 +102,156 @@ FLUIDS = {"radioactive_sludge": {"sprite": "sandstorm:block/radioactive_sludge_s
 THROWN_ITEMS = {"nutrient_bomb": "nutrient_bomb", "stun_grenade": "stun_grenade", "smoke_grenade": "smoke_grenade", "paralytic_toxin_dart": "paralytic_toxin_dart", "fiberglass_spear": "fiberglass_spear", "mini_nuke_projectile": "mini_nuke"}
 
 
+HORIZONTAL = ["north", "east", "south", "west"]
+BOOL = {"type": "boolean"}
+
+
+def choice(*values):
+    return {"type": "enum", "values": list(values)}
+
+
+def numbers(last):
+    return choice(*[str(n) for n in range(last + 1)])
+
+
+EXTRA_STATES = {
+    "vault_door_controller": {"open": (BOOL, "false"), "powered": (BOOL, "false")},
+    "vault_door_dummy": {
+        "facing": (choice(*HORIZONTAL), "north"),
+        "col": (numbers(2), "1"),
+        "row": (numbers(2), "1"),
+        "open": (BOOL, "false"),
+    },
+    "heavy_sap_cactus": {"sap_level": (numbers(3), "0"), "age": (numbers(15), "0")},
+    "chitinolytic_fungus": {"age": (numbers(3), "0")},
+}
+
+DEFAULT_OVERRIDES = {
+    "retractable_spike_wall": {"facing": "up"},
+    "piezo_shock_trap": {"charged": "true"},
+    "kinetic_ejector_trap": {"charged": "true"},
+}
+
+RANDOM_TICK_BLOCKS = {
+    "ancient_reed_block", "halophyte_plant", "halophyte_succulent", "dune_ephedra",
+    "cryo_xerophilic_lichen", "chitinolytic_fungus", "radiotrophic_mycelium", "heavy_sap_cactus",
+}
+
+PASSABLE_BLOCKS = {
+    "ancient_reed_block", "halophyte_plant", "halophyte_succulent", "dune_ephedra",
+    "cryo_xerophilic_lichen", "chitinolytic_fungus", "radiotrophic_mycelium",
+}
+
+STONE_BASED_BLOCKS = {"retractable_spike_wall"}
+
+PIPE_BLOCKS = ("smart_fluid_pipe", "fiberglass_chemical_pipe")
+
+PIPE_CONNECTORS = [
+    "sandstorm:smart_fluid_pipe", "sandstorm:fiberglass_chemical_pipe", "sandstorm:dew_condenser",
+    "sandstorm:irrigation_pump", "sandstorm:amniotic_incubator", "sandstorm:deep_core_drill",
+    "sandstorm:synaptic_condenser", "sandstorm:synaptic_repairer", "sandstorm:xp_vacuum",
+    "minecraft:cauldron", "minecraft:water_cauldron", "minecraft:lava_cauldron",
+]
+
+
+def boxes(*entries):
+    return [[value / 16 for value in entry] for entry in entries]
+
+
+def fixed(*entry):
+    return {"default": boxes(entry)}
+
+
+def keyed(properties, values, default):
+    return {
+        "properties": properties,
+        "values": {key: boxes(*entry) for key, entry in values.items()},
+        "default": boxes(*default),
+    }
+
+
+FULL = (0, 0, 0, 16, 16, 16)
+
+BLOCK_SHAPES = {
+    "serrated_jaw_trap": keyed(["snapped"], {"true": [(2, 0, 2, 14, 8, 14)]}, [(1, 0, 1, 15, 2, 15)]),
+    "cryo_freeze_mine": fixed(2, 0, 2, 14, 2, 14),
+    "kinetic_ejector_trap": keyed(["charged"], {"false": [(1, 0, 1, 15, 8, 15)]}, [(1, 0, 1, 15, 2, 15)]),
+    "piezo_shock_trap": fixed(1, 0, 1, 15, 2, 15),
+    "thermal_vent_trap": fixed(0, 0, 0, 16, 2, 16),
+    "micro_singularity_trap": fixed(1, 0, 1, 15, 2, 15),
+    "mirage_hologram_trap": fixed(2, 0, 2, 14, 2, 14),
+    "seismic_decoy_trap": fixed(2, 0, 2, 14, 5, 14),
+    "nanite_web_snare": fixed(4, 10, 4, 12, 16, 12),
+    "holo_laser_tripwire": keyed(["facing"], {
+        "north": [(5, 4, 12, 11, 12, 16)],
+        "south": [(5, 4, 0, 11, 12, 4)],
+        "west": [(12, 4, 5, 16, 12, 11)],
+        "east": [(0, 4, 5, 4, 12, 11)],
+    }, [(5, 4, 12, 11, 12, 16)]),
+    "retractable_spike_wall": keyed(["powered", "facing"], {
+        "true,up": [(1, 0, 1, 15, 15, 15)], "true,down": [(1, 0, 1, 15, 15, 15)],
+        "true,north": [(1, 0, 1, 15, 15, 15)], "true,south": [(1, 0, 1, 15, 15, 15)],
+        "true,west": [(1, 0, 1, 15, 15, 15)], "true,east": [(1, 0, 1, 15, 15, 15)],
+        "false,up": [(0, 0, 0, 16, 13, 16)], "false,down": [(0, 3, 0, 16, 16, 16)],
+        "false,north": [(0, 0, 3, 16, 16, 16)], "false,south": [(0, 0, 0, 16, 16, 13)],
+        "false,west": [(3, 0, 0, 16, 16, 16)], "false,east": [(0, 0, 0, 13, 16, 16)],
+    }, [FULL]),
+    "fluid_pipe": fixed(4, 4, 4, 12, 12, 12),
+    "heavy_sap_cactus": fixed(1, 0, 1, 15, 16, 15),
+    "clay_urn": fixed(2, 0, 2, 14, 15, 14),
+    "terracotta_amphora": fixed(2, 0, 2, 14, 16, 14),
+}
+
+COLLISION_SHAPES = {
+    "vault_door_controller": keyed(["open"], {"true": []}, [FULL]),
+    "vault_door_dummy": keyed(["col", "open"], {"1,true": []}, [FULL]),
+}
+
+BLOCK_ONLY_PATTERNS = (
+    r'Registry\.register\(\s*BuiltInRegistries\.BLOCK,\s*SandStormMod\.id\("([a-z0-9_]+)"\)\s*,',
+    r'=\s*registerWithoutItem\(\s*"([a-z0-9_]+)"\s*,',
+)
+
+
+def block_only_calls(text):
+    calls = []
+    for pattern in BLOCK_ONLY_PATTERNS:
+        for m in re.finditer(pattern, text):
+            open_idx = text.index("(", m.start())
+            close_idx = matching_paren(text, open_idx)
+            calls.append((m.group(1), text[m.end():close_idx]))
+    return calls
+
+
+def refine_block(name, info, decl):
+    if name in STONE_BASED_BLOCKS:
+        decl["template"] = "minecraft:stone"
+    states = EXTRA_STATES.get(name, {})
+    for prop, (definition, default) in states.items():
+        decl.setdefault("state_properties", {})[prop] = definition
+        decl.setdefault("default_state", {})[prop] = default
+    for prop, default in DEFAULT_OVERRIDES.get(name, {}).items():
+        decl.setdefault("default_state", {})[prop] = default
+    if name in RANDOM_TICK_BLOCKS:
+        decl.setdefault("properties", {})["random_ticks"] = True
+    if name in PIPE_BLOCKS:
+        decl["template"] = "minecraft:chorus_plant"
+        decl.pop("state_properties", None)
+        decl.pop("default_state", None)
+        decl["connects_to"] = f"#{NS}:pipe_connectors"
+        decl["thickness"] = 8.0
+    if name in BLOCK_SHAPES:
+        decl["shapes"] = BLOCK_SHAPES[name]
+        decl["collision_shapes"] = BLOCK_SHAPES[name]
+    if name in COLLISION_SHAPES:
+        decl["collision_shapes"] = COLLISION_SHAPES[name]
+    if name in PASSABLE_BLOCKS:
+        decl["collision_shapes"] = {"default": []}
+    if info.get("block_only"):
+        decl["item"] = False
+    return decl
+
+
 def matching_paren(text, start):
     depth = 0
     i = start
@@ -140,6 +290,11 @@ def parse_blocks():
     for name, body in register_calls(text):
         cls = re.search(r"new\s+([A-Za-z0-9_]+)\s*\(", body)
         blocks[name] = {"class": cls.group(1) if cls else "Block", "body": body}
+    for name, body in block_only_calls(text):
+        if name in FLUIDS:
+            continue
+        cls = re.search(r"new\s+([A-Za-z0-9_]+)\s*\(", body)
+        blocks[name] = {"class": cls.group(1) if cls else "Block", "body": body, "block_only": True}
     return blocks
 
 
@@ -268,6 +423,31 @@ def build_block(name, info):
     return decl
 
 
+CONSTRUCTOR_ITEM_TRAITS = {
+    "pneumatic_sand_blaster": (384, "uncommon"),
+    "geological_surveyor_drone": (100, "rare"),
+    "cryo_cell_cooler": (600, "rare"),
+    "sampling_syringe": (64, None),
+    "vibro_crysknife": (None, "epic"),
+    "anomaly_radar": (None, "rare"),
+    "atmospheric_analyzer": (None, "rare"),
+}
+
+SINGLE_STACK_ITEMS = {"vibro_crysknife", "energized_vibro_blade", "anomaly_radar", "atmospheric_analyzer", "sand_depth_probe"}
+
+
+def refine_item(name, decl):
+    durability, rarity = CONSTRUCTOR_ITEM_TRAITS.get(name, (None, None))
+    if rarity:
+        decl["rarity"] = rarity
+    if durability:
+        decl["max_stack_size"] = 1
+        decl["components"] = {"minecraft:max_damage": durability}
+    if name in SINGLE_STACK_ITEMS:
+        decl["max_stack_size"] = 1
+    return decl
+
+
 def build_item(name, info):
     body = info["body"]
     decl = {"template": "minecraft:stick"}
@@ -348,7 +528,7 @@ def generate():
         if info["class"] in FLUID_BLOCK_CLASSES:
             skipped.append(f"block:{name} (fluid)")
             continue
-        write_json(decl_root / "block" / f"{name}.json", build_block(name, info))
+        write_json(decl_root / "block" / f"{name}.json", refine_block(name, info, build_block(name, info)))
         block_count += 1
     entities = parse_entities()
     item_names = set(items)
@@ -380,7 +560,7 @@ def generate():
             else:
                 skipped.append(f"item:{name} (entity {target} not declared)")
             continue
-        write_json(decl_root / "item" / f"{name}.json", build_item(name, info))
+        write_json(decl_root / "item" / f"{name}.json", refine_item(name, build_item(name, info)))
         item_count += 1
     return block_count, item_count, skipped
 
@@ -409,6 +589,7 @@ def sync_resources():
             else:
                 target.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(child, target)
+    write_json(data_dst / NS / "tags" / "block" / "pipe_connectors.json", {"replace": False, "values": PIPE_CONNECTORS})
     patch_world_presets()
 
 
@@ -622,7 +803,8 @@ def write_recipes_rust(recipes):
 
 
 def write_creative_tab(names):
-    items = sorted(names["item"] | names["block"])
+    hidden = {name for name, info in parse_blocks().items() if info.get("block_only")}
+    items = sorted((names["item"] | names["block"]) - hidden)
     icon = "printer_3d" if "printer_3d" in items else items[0]
     write_json(
         HZ / "data" / NS / "horizon" / "creative_tab" / "sandstorm.json",

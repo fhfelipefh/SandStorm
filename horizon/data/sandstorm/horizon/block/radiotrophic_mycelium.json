@@ -4,6 +4,10 @@
     "hardness": 0.0,
     "explosion_resistance": 0.0,
     "map_color": 29,
-    "sounds": "minecraft:sculk"
+    "sounds": "minecraft:sculk",
+    "random_ticks": true
+  },
+  "collision_shapes": {
+    "default": []
   }
 }

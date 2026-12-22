@@ -1,5 +1,5 @@
 {
-  "template": "minecraft:stone",
+  "template": "minecraft:chorus_plant",
   "properties": {
     "hardness": 1.8,
     "explosion_resistance": 10.0,
@@ -7,32 +7,6 @@
     "sounds": "minecraft:netherite_block",
     "occludes": false
   },
-  "state_properties": {
-    "north": {
-      "type": "boolean"
-    },
-    "south": {
-      "type": "boolean"
-    },
-    "west": {
-      "type": "boolean"
-    },
-    "east": {
-      "type": "boolean"
-    },
-    "up": {
-      "type": "boolean"
-    },
-    "down": {
-      "type": "boolean"
-    }
-  },
-  "default_state": {
-    "north": "false",
-    "south": "false",
-    "west": "false",
-    "east": "false",
-    "up": "false",
-    "down": "false"
-  }
+  "connects_to": "#sandstorm:pipe_connectors",
+  "thickness": 8.0
 }

@@ -16,9 +16,35 @@
         "south",
         "west"
       ]
+    },
+    "open": {
+      "type": "boolean"
+    },
+    "powered": {
+      "type": "boolean"
     }
   },
   "default_state": {
-    "facing": "north"
+    "facing": "north",
+    "open": "false",
+    "powered": "false"
+  },
+  "collision_shapes": {
+    "properties": [
+      "open"
+    ],
+    "values": {
+      "true": []
+    },
+    "default": [
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        1.0,
+        1.0
+      ]
+    ]
   }
 }

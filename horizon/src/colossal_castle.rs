@@ -1,3 +1,7 @@
+use crate::loot::Stack;
+use crate::struct_plan::Plan;
+use mod_api::ServerHost;
+
 pub struct Placed {
     pub pos: [i32; 3],
     pub block: &'static str,
@@ -403,6 +407,102 @@ pub fn generate_all(ox: i32, oy: i32, oz: i32) -> Vec<Placed> {
     out
 }
 
+pub const HALF: i32 = 40;
+pub const FOUNDATION_DEPTH: i32 = 10;
+
+fn chest(pos: [i32; 3], items: &[(&'static str, i32)]) -> ([i32; 3], Vec<(i32, Stack)>) {
+    (pos, items.iter().enumerate().map(|(slot, (id, count))| (slot as i32, Stack { id, count: *count })).collect())
+}
+
+pub fn chests(ox: i32, oy: i32, oz: i32) -> Vec<([i32; 3], Vec<(i32, Stack)>)> {
+    let royal: [(&'static str, i32); 5] = [
+        ("sandstorm:advanced_refraction_lens", 1),
+        ("sandstorm:ancient_data_core", 4),
+        ("minecraft:netherite_ingot", 2),
+        ("minecraft:enchanted_golden_apple", 2),
+        ("sandstorm:titanium_chitin_composite", 16),
+    ];
+    vec![
+        chest(
+            [ox - 2, oy + 8, oz + 35],
+            &[
+                ("minecraft:iron_sword", 1),
+                ("minecraft:bow", 1),
+                ("minecraft:arrow", 32),
+                ("minecraft:iron_helmet", 1),
+                ("minecraft:bread", 16),
+                ("sandstorm:space_ration", 8),
+            ],
+        ),
+        chest(
+            [ox + 24, oy + 1, oz + 20],
+            &[
+                ("minecraft:iron_ingot", 16),
+                ("sandstorm:raw_silicon", 24),
+                ("sandstorm:electric_component", 6),
+                ("sandstorm:titanium_chitin_composite", 8),
+                ("minecraft:coal", 32),
+            ],
+        ),
+        chest(
+            [ox + 12, oy + 17, oz - 10],
+            &[
+                ("minecraft:diamond", 8),
+                ("minecraft:emerald", 16),
+                ("sandstorm:silicon_wafer", 12),
+                ("sandstorm:ancient_data_core", 2),
+                ("sandstorm:potable_water_bottle", 8),
+            ],
+        ),
+        chest([ox + 12, oy + 17, oz - 8], &royal),
+        chest([ox + 2, oy + 51, oz - 4], &royal),
+    ]
+}
+
+pub fn plan(ox: i32, oy: i32, oz: i32) -> Plan {
+    let mut plan = Plan::default();
+    for placed in generate_all(ox, oy, oz) {
+        plan.set(placed.pos, placed.block);
+    }
+    plan.chests = chests(ox, oy, oz);
+    plan
+}
+
+pub struct Column {
+    pub x: i32,
+    pub z: i32,
+    pub y: i32,
+    pub height: u32,
+    pub block: &'static str,
+}
+
+pub fn clearing_columns(ox: i32, oy: i32, oz: i32) -> Vec<Column> {
+    let side = -HALF..=HALF;
+    side.clone()
+        .flat_map(|dx| side.clone().map(move |dz| Column { x: ox + dx, z: oz + dz, y: oy + 1, height: clearing_height(dx, dz) as u32, block: "minecraft:air" }))
+        .collect()
+}
+
+pub fn foundation_columns(ox: i32, oy: i32, oz: i32) -> Vec<Column> {
+    let side = -HALF..=HALF;
+    side.clone()
+        .flat_map(|dx| {
+            side.clone().flat_map(move |dz| {
+                (1..=FOUNDATION_DEPTH).map(move |d| Column { x: ox + dx, z: oz + dz, y: oy - d, height: 1, block: foundation_block(ox + dx, oy - d, oz + dz) })
+            })
+        })
+        .collect()
+}
+
+pub fn generate(host: &mut dyn ServerHost, origin: [i32; 3]) {
+    let [ox, oy, oz] = origin;
+    crate::struct_plan::place_columns(host, &foundation_columns(ox, oy, oz), true);
+    crate::struct_plan::place_columns(host, &clearing_columns(ox, oy, oz), false);
+    let castle = plan(ox, oy, oz);
+    crate::struct_plan::place(host, castle.cells.iter());
+    crate::struct_plan::queue_contents(&castle, |_| true);
+}
+
 #[cfg(test)]
 mod colossal_castle_generator_rules {
     use super::*;
@@ -478,6 +578,22 @@ mod colossal_castle_generator_rules {
         assert!(k.iter().any(|p| p.block == "minecraft:polished_blackstone_stairs"));
         assert_eq!(k.iter().filter(|p| p.block == "minecraft:chest").count(), 2);
         assert!(celestial_spire(0, 64, 0).iter().any(|p| p.block == "minecraft:beacon"));
+    }
+
+    #[test]
+    fn five_chests_stand_where_the_blocks_are_placed() {
+        let castle = plan(100, 64, -100);
+        assert_eq!(castle.chests.len(), 5);
+        for (pos, items) in &castle.chests {
+            assert_eq!(castle.get(*pos), Some("minecraft:chest"), "{pos:?}");
+            assert!(!items.is_empty());
+        }
+    }
+
+    #[test]
+    fn clearing_and_foundation_cover_the_footprint() {
+        assert_eq!(clearing_columns(0, 64, 0).len(), 81 * 81);
+        assert_eq!(foundation_columns(0, 64, 0).len(), 81 * 81 * 10);
     }
 
     #[test]

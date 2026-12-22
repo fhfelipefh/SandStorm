@@ -28,6 +28,8 @@ class HorizonParityArchitectureTest {
     private static final Path DECLARATIONS = HORIZON.resolve(Path.of("data", "sandstorm", "horizon"));
 
     private static final Pattern BLOCK_REGISTER = Pattern.compile("=\\s*register(?:Legacy)?\\(\\s*\"([a-z0-9_]+)\"\\s*,");
+    private static final Pattern ITEMLESS_BLOCK_REGISTER = Pattern.compile(
+            "(?:registerWithoutItem\\(|BuiltInRegistries\\.BLOCK,\\s*SandStormMod\\.id\\()\\s*\"([a-z0-9_]+)\"");
     private static final Pattern ENTITY_REGISTER = Pattern.compile(
             "Registry\\.register\\(\\s*BuiltInRegistries\\.ENTITY_TYPE,\\s*SandStormMod\\.id\\(\"([a-z0-9_]+)\"\\)");
 
@@ -60,6 +62,10 @@ class HorizonParityArchitectureTest {
 
     private static Set<String> javaBlocks() throws IOException {
         return registeredNames(JAVA_ROOT.resolve(Path.of("block", "SandStormBlocks.java")), BLOCK_REGISTER);
+    }
+
+    private static Set<String> javaItemlessBlocks() throws IOException {
+        return registeredNames(JAVA_ROOT.resolve(Path.of("block", "SandStormBlocks.java")), ITEMLESS_BLOCK_REGISTER);
     }
 
     private static Set<String> javaItems() throws IOException {
@@ -132,7 +138,7 @@ class HorizonParityArchitectureTest {
     void horizonDeclarationsMustNotReferenceUnknownJavaNames() throws IOException {
         List<String> stale = new ArrayList<>();
         for (String block : declaredNames("block")) {
-            if (!javaBlocks().contains(block)) {
+            if (!javaBlocks().contains(block) && !javaItemlessBlocks().contains(block)) {
                 stale.add("block:" + block);
             }
         }

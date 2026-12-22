@@ -13,6 +13,30 @@
     }
   },
   "default_state": {
-    "charged": "false"
+    "charged": "true"
+  },
+  "shapes": {
+    "default": [
+      [
+        0.0625,
+        0.0,
+        0.0625,
+        0.9375,
+        0.125,
+        0.9375
+      ]
+    ]
+  },
+  "collision_shapes": {
+    "default": [
+      [
+        0.0625,
+        0.0,
+        0.0625,
+        0.9375,
+        0.125,
+        0.9375
+      ]
+    ]
   }
 }

@@ -5,7 +5,8 @@
     "explosion_resistance": 0.3,
     "map_color": 19,
     "sounds": "minecraft:grass_block",
-    "occludes": false
+    "occludes": false,
+    "random_ticks": true
   },
   "state_properties": {
     "age": {
@@ -20,5 +21,8 @@
   },
   "default_state": {
     "age": "0"
+  },
+  "collision_shapes": {
+    "default": []
   }
 }

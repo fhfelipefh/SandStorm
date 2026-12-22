@@ -1,0 +1,39 @@
+{
+  "template": "minecraft:stone",
+  "properties": {
+    "hardness": 50.0,
+    "explosion_resistance": 1200.0,
+    "map_color": 29,
+    "sounds": "minecraft:netherite_block",
+    "occludes": false
+  },
+  "state_properties": {
+    "facing": {
+      "type": "enum",
+      "values": [
+        "north",
+        "down",
+        "east",
+        "south",
+        "up",
+        "west"
+      ]
+    },
+    "short": {
+      "type": "boolean"
+    },
+    "type": {
+      "type": "enum",
+      "values": [
+        "normal",
+        "sticky"
+      ]
+    }
+  },
+  "default_state": {
+    "facing": "north",
+    "short": "false",
+    "type": "normal"
+  },
+  "item": false
+}
