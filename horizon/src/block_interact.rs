@@ -1,5 +1,5 @@
 use crate::item_fx as fx;
-use mod_api::{
+use mod_api::{SpawnReason, 
     BlockKey, BlockPart, BlockState, Hand, InteractionResult, LevelRef, LevelWriteHost, NeighborChangedEvent,
     OnPlaceEvent, PlayerRef, Registrar, ServerHost, UseItemOnEvent, UseWithoutItemEvent,
 };
@@ -163,6 +163,7 @@ pub enum Fixture {
     Aquifer,
     Anchor,
     Rope,
+    Catalyst,
 }
 
 pub struct FixturePart(pub Fixture);
@@ -195,9 +196,27 @@ impl FixturePart {
                 }
             }
             Fixture::Aquifer => return None,
+            Fixture::Catalyst => summon_apex(host, player, level, pos),
         }
         Some(InteractionResult::Success)
     }
+}
+
+fn summon_apex(host: &mut dyn ServerHost, player: PlayerRef, level: LevelRef, pos: [i32; 3]) {
+    if pos[1] > 0 {
+        fx::chat(host, player, "message.sandstorm.catalyst_depth_error", Vec::new());
+        fx::block_sound(host, level, pos, "minecraft:block.dispenser.fail", 1.0, 0.8);
+        return;
+    }
+    let center = fx::center(pos);
+    fx::particles(host, level, "sonic_boom", [center[0], center[1] + 0.7, center[2]], [0.0; 3], 0.0, 3);
+    fx::particles(host, level, "explosion_emitter", [center[0], center[1] + 0.5, center[2]], [0.5; 3], 0.0, 2);
+    fx::block_sound(host, level, pos, "minecraft:entity.warden.roar", 2.5, 0.7);
+    let spot = [center[0], f64::from(pos[1]) + 1.0, center[2]];
+    if level.spawn_mob(host, "sandstorm:apex_sandworm", spot, SpawnReason::Event).is_some() {
+        fx::chat(host, player, "message.sandstorm.catalyst_cleared", Vec::new());
+    }
+    level.remove_block(host, pos, false);
 }
 
 #[mod_api::horizon_part]
@@ -226,7 +245,7 @@ impl BlockPart for FixturePart {
                 self.activate(host, player, level, event.click.pos)
             }
             Fixture::Anchor | Fixture::Rope => self.activate(host, player, level, event.click.pos),
-            Fixture::Trapdoor => None,
+            Fixture::Trapdoor | Fixture::Catalyst => None,
         }
     }
 
@@ -357,6 +376,7 @@ fn attach(r: &mut dyn Registrar, block: &str, fixture: Fixture) -> BlockKey {
 pub fn register(r: &mut dyn Registrar) {
     attach(r, GATE, Fixture::Gate);
     attach(r, TRAPDOOR, Fixture::Trapdoor);
+    attach(r, "sandstorm:seismic_resonance_catalyst", Fixture::Catalyst);
     attach(r, AQUIFER, Fixture::Aquifer);
     for anchor in ANCHORS {
         attach(r, anchor, Fixture::Anchor);

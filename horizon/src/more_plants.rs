@@ -495,6 +495,12 @@ pub fn broke(host: &mut dyn ServerHost, player: PlayerRef, pos: [i32; 3], block:
     let Some(level) = player.level(host) else {
         return;
     };
+    if block == "sandstorm:xeno_grass_block" && player.is_creative(host) != Some(true) {
+        let count = 1 + level.game_time(host).unwrap_or(0).rem_euclid(2) as u32;
+        if let Some(stack) = fx::new_stack(host, "sandstorm:xeno_grass_seeds", count as _) {
+            let _ = level.pop_resource(host, pos, stack);
+        }
+    }
     if URNS.contains(&block) {
         alert_curators(host, level, pos, player);
         return;
@@ -540,6 +546,10 @@ pub fn register(r: &mut dyn Registrar) {
     r.block_part(thumper, ThumperPart);
     let sheet = r.block_key(SHEET);
     r.block_part(sheet, SheetPart);
+    for half in ["sandstorm:fiberglass_corrugated_slab", "sandstorm:fiberglass_corrugated_pane"] {
+        let key = r.block_key(half);
+        r.block_part(key, SheetPart);
+    }
     for urn in URNS {
         let key = r.block_key(urn);
         r.block_part(key, UrnPart);
