@@ -86,6 +86,7 @@ pub fn accepted_items(machine: &str, slot: usize) -> Vec<&'static str> {
             "sandstorm:silicon_wafer",
             "sandstorm:circuit_board",
             "sandstorm:raw_silicon",
+            "sandstorm:scrap_metal",
             "sandstorm:titanium_chitin_composite",
         ]
         .iter()
@@ -97,6 +98,9 @@ pub fn accepted_items(machine: &str, slot: usize) -> Vec<&'static str> {
             "sandstorm:scrap_metal",
             "sandstorm:nano_actuator",
             "sandstorm:pressure_seal",
+            "sandstorm:silicon_wafer",
+            "sandstorm:electric_component",
+            "sandstorm:mineral_salt",
         ]
         .iter()
         .chain(GLASS.iter())

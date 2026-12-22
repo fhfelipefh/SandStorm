@@ -86,7 +86,13 @@ const GLASSES: &[Stack] = &[one("minecraft:glass"), one("minecraft:glass_pane")]
 const FIBERGLASS: &[Stack] = &[one("sandstorm:fiberglass")];
 const COPPER: &[Stack] = &[one("minecraft:copper_ingot")];
 
-static PRINTER_BLOCK: [Recipe; 10] = [
+static PRINTER_BLOCK: [Recipe; 16] = [
+    printed!(&[one("sandstorm:silicon_wafer")], &[one("sandstorm:electric_component")], "sandstorm:geological_scanner", 1),
+    printed!(&[one("sandstorm:scrap_metal")], &[one("sandstorm:scrap_metal")], "sandstorm:structural_plate", 1),
+    printed!(&[one("sandstorm:circuit_board")], &[one("sandstorm:silicon_wafer")], "sandstorm:field_probe", 1),
+    printed!(&[one("sandstorm:scrap_metal")], &[one("sandstorm:electric_component")], "sandstorm:repair_tool", 1),
+    printed!(&[one("sandstorm:scrap_metal")], &[one("sandstorm:silicon_wafer")], "sandstorm:circuit_mount", 1),
+    printed!(&[one("sandstorm:scrap_metal")], &[one("sandstorm:mineral_salt")], "sandstorm:pressure_seal", 1),
     printed!(&[one("sandstorm:silicon_wafer")], FILLER, "sandstorm:circuit_board", 1),
     printed!(&[one("sandstorm:circuit_board")], ACTUATOR, "sandstorm:plasma_rifle", 1),
     printed!(SILICON, SILICON, "sandstorm:electric_component", 1),
@@ -147,17 +153,17 @@ mod tests {
         assert_eq!(made("minecraft:glass", Some("minecraft:glass_pane")), Some(("sandstorm:fiberglass", 2)));
         assert_eq!(made("minecraft:copper_ingot", Some("sandstorm:raw_silicon")), Some(("sandstorm:copper_coil", 1)));
         assert_eq!(made("sandstorm:scrap_metal", Some("minecraft:copper_ingot")), Some(("sandstorm:copper_coil", 1)));
-        for (in0, in1) in [
-            ("sandstorm:raw_silicon", "minecraft:copper_ingot"),
-            ("sandstorm:silicon_wafer", "sandstorm:electric_component"),
-            ("sandstorm:circuit_board", "sandstorm:silicon_wafer"),
-            ("sandstorm:scrap_metal", "sandstorm:electric_component"),
-            ("sandstorm:scrap_metal", "sandstorm:scrap_metal"),
-            ("sandstorm:scrap_metal", "sandstorm:silicon_wafer"),
-            ("sandstorm:scrap_metal", "sandstorm:mineral_salt"),
+        for (in0, in1, output) in [
+            ("sandstorm:silicon_wafer", "sandstorm:electric_component", "sandstorm:geological_scanner"),
+            ("sandstorm:circuit_board", "sandstorm:silicon_wafer", "sandstorm:field_probe"),
+            ("sandstorm:scrap_metal", "sandstorm:electric_component", "sandstorm:repair_tool"),
+            ("sandstorm:scrap_metal", "sandstorm:scrap_metal", "sandstorm:structural_plate"),
+            ("sandstorm:scrap_metal", "sandstorm:silicon_wafer", "sandstorm:circuit_mount"),
+            ("sandstorm:scrap_metal", "sandstorm:mineral_salt", "sandstorm:pressure_seal"),
         ] {
-            assert_eq!(made(in0, Some(in1)), None, "{in0} {in1}");
+            assert_eq!(made(in0, Some(in1)), Some((output, 1)), "{in0} {in1}");
         }
+        assert_eq!(made("sandstorm:raw_silicon", Some("minecraft:copper_ingot")), None);
         let full = held("sandstorm:plasma_rifle", 1);
         let rifle = find_printer_recipe(held("sandstorm:circuit_board", 1), held("sandstorm:nano_actuator", 1), full, limit);
         assert!(rifle.is_none());
