@@ -88,10 +88,6 @@ pub const SANDSTORM: [&str; 320] = [
     "wireless_solar_receiver_tier5", "wpc_planks", "wpt_relay_tower", "xeno_grass_seeds", "xp_vacuum",
 ];
 
-pub const OVERRIDES: [&str; 29] = [
-    "anvil", "brewing_stand", "chipped_anvil", "damaged_anvil", "diamond_axe", "diamond_hoe",
-    "diamond_pickaxe", "diamond_sword", "enchanting_table", "golden_axe", "golden_hoe", "golden_pickaxe",
-    "golden_sword", "iron_axe", "iron_hoe", "iron_pickaxe", "iron_sword", "netherite_axe", "netherite_hoe",
-    "netherite_pickaxe", "netherite_sword", "stone_axe", "stone_hoe", "stone_pickaxe", "stone_sword",
-    "wooden_axe", "wooden_hoe", "wooden_pickaxe", "wooden_sword",
+pub const OVERRIDES: [&str; 5] = [
+    "anvil", "brewing_stand", "chipped_anvil", "damaged_anvil", "enchanting_table",
 ];

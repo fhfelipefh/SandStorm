@@ -258,6 +258,10 @@ impl BlockPart for MassDriverPart {
     }
 }
 
+pub fn linked(host: &mut dyn ServerHost) -> bool {
+    network(host).count > 0
+}
+
 pub fn ui_state(host: &mut dyn ServerHost, pos: [i32; 3]) -> (i32, String, i64) {
     let value = network(host);
     let online: Vec<&str> = KINDS.into_iter().filter(|kind| value.has(*kind)).map(Kind::id).collect();

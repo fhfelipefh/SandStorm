@@ -1,6 +1,6 @@
 use crate::sys_quest::{QUESTS, Quest, Status};
 use crate::sys_util as util;
-use crate::ui2_canvas::trf;
+use crate::ui2_canvas::{Canvas, trf};
 use crate::ui_layout::{self as layout, CONSOLE, contains, wrap};
 use mod_api::{
     BlocklessMenuStillValidEvent, ClientHost, LoopContext, MenuButtonClickEvent, MenuPart, MenuReplace,
@@ -18,7 +18,7 @@ const WHITE: u32 = 0xFFFF_FFFF;
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum View {
-    Datapad { chapter: u8, page: usize, statuses: String },
+    Datapad { chapter: u8, page: usize, statuses: String, linked: bool },
     Station { count: i32, online: String, energy: i64 },
 }
 
@@ -82,7 +82,9 @@ fn status_of(statuses: &str, index: usize) -> char {
 
 pub fn encode(view: &View) -> Vec<u8> {
     match view {
-        View::Datapad { chapter, page, statuses } => format!("D\t{chapter}\t{page}\t{statuses}"),
+        View::Datapad { chapter, page, statuses, linked } => {
+            format!("D\t{chapter}\t{page}\t{statuses}\t{}", u8::from(*linked))
+        }
         View::Station { count, online, energy } => format!("S\t{count}\t{online}\t{energy}"),
     }
     .into_bytes()
@@ -92,10 +94,11 @@ pub fn decode(bytes: &[u8]) -> Option<View> {
     let text = std::str::from_utf8(bytes).ok()?;
     let head: Vec<&str> = text.split('\t').collect();
     Some(match head.as_slice() {
-        ["D", chapter, page, statuses] => View::Datapad {
+        ["D", chapter, page, statuses, linked] => View::Datapad {
             chapter: chapter.parse().ok()?,
             page: page.parse().ok()?,
             statuses: (*statuses).to_owned(),
+            linked: *linked == "1",
         },
         ["S", count, online, energy] => View::Station {
             count: count.parse().ok()?,
@@ -107,7 +110,7 @@ pub fn decode(bytes: &[u8]) -> Option<View> {
 }
 
 fn tab(index: u8) -> [f32; 4] {
-    [8.0 + f32::from(index) * 30.0, 18.0, 28.0, 12.0]
+    [8.0 + f32::from(index) * 48.0, 18.0, 46.0, 12.0]
 }
 
 fn row(index: usize) -> [f32; 4] {
@@ -132,7 +135,7 @@ fn turn(at: [f32; 2], page: usize, count: usize) -> Option<usize> {
 
 pub fn hit(view: &View, at: [f32; 2]) -> Option<Press> {
     match view {
-        View::Datapad { chapter, page, statuses } => {
+        View::Datapad { chapter, page, statuses, .. } => {
             let (chapter, page) = (*chapter, *page);
             if let Some(index) = (0..CHAPTERS).find(|index| contains(tab(*index), at)) {
                 return Some(Press::Show { chapter: index + 1, page: 0 });
@@ -206,36 +209,56 @@ fn draw_pages(event: &mut MenuScreenDrawEvent<'_>, page: usize, count: usize) {
 fn draw_datapad(host: &dyn ClientHost, event: &mut MenuScreenDrawEvent<'_>, chapter: u8, page: usize, statuses: &str) {
     for index in 0..CHAPTERS {
         let color = if index + 1 == chapter { 0xFF8A_5A20 } else { BUTTON };
-        let name = trf(host, "gui.sandstorm.hz.datapad.chapter", &[(index + 1).to_string()]);
-        draw_button(event, tab(index), &name, color);
+        let name = translated(host, &format!("gui.sandstorm.datapad.tab.{}", index + 1));
+        let [left, top, width, _] = tab(index);
+        let mut canvas = Canvas { draw: &mut *event.draw, origin: event.origin };
+        canvas.fill(tab(index), color);
+        canvas.centered(&name, [left + width / 2.0, top + 2.0], width - 4.0, WHITE);
     }
     let quests = chapter_quests(chapter);
     for (line, (index, quest)) in quests.iter().skip(page * ROWS).take(ROWS).enumerate() {
         let status = status_of(statuses, *index);
-        let color = match status {
-            'C' => 0xFF2E_6B3A,
-            'R' => 0xFF9A_7A10,
-            'O' => 0xFF2F_4F70,
-            _ => 0xFF55_5555,
+        let (color, badge) = match status {
+            'C' => (0xFF2E_6B3A, "completed"),
+            'R' => (0xFF9A_7A10, "ready"),
+            'O' => (0xFF2F_4F70, "in_progress"),
+            _ => (0xFF55_5555, "locked"),
         };
         let [left, top, width, height] = row(line);
         let [x, y] = event.origin;
         event.draw.fill([x + left, y + top, width, height], color);
-        let title = clipped(event, &translated(host, &quest.title_key()), 190.0);
+        let title = clipped(event, &translated(host, &quest.title_key()), 165.0);
         event.draw.text(&title, [x + left + 3.0, y + top + 2.0], WHITE, false);
-        match status {
-            'R' => draw_button(event, claim_button(line), &translated(host, "gui.sandstorm.hz.datapad.claim"), 0xFF1E_8E3E),
-            'C' => event.draw.text(&translated(host, "gui.sandstorm.hz.datapad.done"), [x + 214.0, y + top + 2.0], WHITE, false),
-            'L' => event.draw.text(&translated(host, "gui.sandstorm.hz.datapad.locked"), [x + 198.0, y + top + 2.0], WHITE, false),
-            _ => {}
+        if status == 'R' {
+            draw_button(event, claim_button(line), &translated(host, "gui.sandstorm.hz.datapad.claim"), 0xFF1E_8E3E);
+        } else {
+            let text = translated(host, &format!("gui.sandstorm.datapad.status.{badge}"));
+            let mut canvas = Canvas { draw: &mut *event.draw, origin: event.origin };
+            canvas.fit(&text, [left + 172.0, top + 2.0], 66.0, WHITE);
         }
     }
+    let name = translated(host, &format!("gui.sandstorm.datapad.chapter.{chapter}"));
+    let mut canvas = Canvas { draw: &mut *event.draw, origin: event.origin };
+    canvas.fit(&name, [8.0, 143.0], 138.0, DARK);
     draw_pages(event, page, pages(quests.len(), ROWS));
+}
+
+fn draw_link(host: &dyn ClientHost, event: &mut MenuScreenDrawEvent<'_>, linked: bool) {
+    let (key, color) = if linked {
+        ("gui.sandstorm.datapad.status_online", 0xFF1B_5E20)
+    } else {
+        ("gui.sandstorm.datapad.status_offline", 0xFF8A_4B00)
+    };
+    let mut canvas = Canvas { draw: &mut *event.draw, origin: event.origin };
+    canvas.fit(&translated(host, key), [132.0, 6.0], 116.0, color);
 }
 
 fn draw_view(host: &dyn ClientHost, event: &mut MenuScreenDrawEvent<'_>, view: &View) {
     match view {
-        View::Datapad { chapter, page, statuses } => draw_datapad(host, event, *chapter, *page, statuses),
+        View::Datapad { chapter, page, statuses, linked } => {
+            draw_link(host, event, *linked);
+            draw_datapad(host, event, *chapter, *page, statuses);
+        }
         View::Station { count, online, energy } => {
             draw_line(event, [8.0, 24.0], &trf(host, "gui.sandstorm.hz.station.satellites", &[count.to_string()]));
             for (line, text) in wrap(online, 40).iter().take(3).enumerate() {
@@ -251,23 +274,36 @@ fn draw_view(host: &dyn ClientHost, event: &mut MenuScreenDrawEvent<'_>, view: &
     }
 }
 
-fn quest_tooltip(host: &dyn ClientHost, quest: &Quest) -> Vec<String> {
+pub fn blocker(quest: &Quest, status: char) -> Option<&'static str> {
+    match status {
+        'L' => Some("gui.sandstorm.datapad.tooltip.prereqs_missing"),
+        'O' if quest.condition.is_some() => Some("gui.sandstorm.datapad.tooltip.condition_missing"),
+        'O' => Some("gui.sandstorm.datapad.tooltip.item_missing"),
+        _ => None,
+    }
+}
+
+fn quest_tooltip(host: &dyn ClientHost, quest: &Quest, status: char) -> Vec<String> {
     let mut lines = wrap(&translated(host, &quest.title_key()), 50);
     lines.extend(wrap(&translated(host, &quest.task_key()), 50));
+    lines.extend(wrap(&translated(host, &format!("quest.sandstorm.{}.note", quest.id)), 50));
     let args = [quest.count.to_string(), item_label(host, quest.reward)];
     lines.extend(wrap(&trf(host, "gui.sandstorm.hz.datapad.reward", &args), 50));
+    if let Some(key) = blocker(quest, status) {
+        lines.push(translated(host, key));
+    }
     lines
 }
 
 fn tooltip(host: &dyn ClientHost, view: &View, at: [f32; 2]) -> Vec<String> {
     match view {
-        View::Datapad { chapter, page, .. } => chapter_quests(*chapter)
+        View::Datapad { chapter, page, statuses, .. } => chapter_quests(*chapter)
             .iter()
             .skip(page * ROWS)
             .take(ROWS)
             .enumerate()
             .find(|(line, _)| contains(row(*line), at))
-            .map(|(_, (_, quest))| quest_tooltip(host, quest))
+            .map(|(_, (index, quest))| quest_tooltip(host, quest, status_of(statuses, *index)))
             .unwrap_or_default(),
         _ => Vec::new(),
     }
@@ -294,7 +330,7 @@ impl Console {
     fn title(self) -> Text {
         match self.block() {
             Some(block) => util::key(&format!("block.{}", block.replace(':', "."))),
-            None => util::key("gui.sandstorm.datapad.title"),
+            None => Text::literal("I.A.T.I. // ARRAKIS-IX"),
         }
     }
 
@@ -304,7 +340,8 @@ impl Console {
                 let (statuses, focus) = crate::sys_quest::ui_statuses(host, player)?;
                 let chapter = chapter.unwrap_or(focus);
                 let page = page.min(pages(chapter_quests(chapter).len(), ROWS) - 1);
-                Some(View::Datapad { chapter, page, statuses })
+                let linked = crate::sys_satellite::linked(host);
+                Some(View::Datapad { chapter, page, statuses, linked })
             }
             Console::Station => {
                 let (count, online, energy) = crate::sys_satellite::ui_state(host, pos?);
@@ -438,7 +475,7 @@ mod ui_console_rules {
     #[test]
     fn views_round_trip_through_the_menu_data() {
         let views = [
-            View::Datapad { chapter: 2, page: 1, statuses: "CROL".to_owned() },
+            View::Datapad { chapter: 2, page: 1, statuses: "CROL".to_owned(), linked: true },
             View::Station { count: 0, online: String::new(), energy: 20_000 },
         ];
         for view in views {
@@ -451,10 +488,10 @@ mod ui_console_rules {
     fn only_ready_quests_offer_a_claim_and_every_quest_has_a_row() {
         let mut statuses = "L".repeat(QUESTS.len());
         let at = [claim_button(0)[0] + 1.0, claim_button(0)[1] + 1.0];
-        let view = View::Datapad { chapter: 1, page: 0, statuses: statuses.clone() };
+        let view = View::Datapad { chapter: 1, page: 0, statuses: statuses.clone(), linked: false };
         assert_eq!(hit(&view, at), None);
         statuses.replace_range(0..1, "R");
-        let view = View::Datapad { chapter: 1, page: 0, statuses };
+        let view = View::Datapad { chapter: 1, page: 0, statuses, linked: false };
         assert_eq!(hit(&view, at), Some(Press::Claim { chapter: 1, page: 0, row: 0 }));
         let listed: usize = (1..=CHAPTERS).map(|chapter| chapter_quests(chapter).len()).sum();
         assert_eq!(listed, QUESTS.len());

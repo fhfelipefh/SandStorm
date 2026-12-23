@@ -23,16 +23,25 @@ Verificado só por `cargo test` e `cargo horizon-mod check`; nada foi conferido 
 - Lança neural exige segurar (`src/neural_lance.rs`). Começa pela interação com a entidade, então só dentro do alcance normal de interação (no Java, 6 blocos).
 - Avisos do cavalo cibernético (melhoria instalada, desmontadas, sem melhorias), da cápsula quântica e do rastreador em outra dimensão; lente no traje vestido; queda dos cavalos vanilla; lobos não miram companheiros.
 
+## Fechado na terceira rodada
+
+Verificado só por `cargo test` e `cargo horizon-mod check`; nada foi conferido no jogo. As posições seguem o layout das telas do porte, não o do Java.
+
+- Rótulos, medidores e tooltips do acumulador (com o botão de modo), trocador de calor, dessalinizador, incubadora (botões traduzidos), condensador e irrigação (`src/ui_labels.rs`).
+- Datapad: cabeçalho, link orbital, nomes das abas e do capítulo, selos de estado, nota da missão e motivo do bloqueio no tooltip.
+- Tooltip de módulos do traje, pelo pacote de HUD. Diferença: o Java lê tags no cliente e usa nomes (`chip.glider`, `chip.capacity`) que nada no porte grava; o porte mostra o que está de fato instalado (planador e expansor de capacidade).
+- Aviso e som de "exige override" no cavalo cibernético não domado.
+- Cavalos, lhamas e camelos: montar correndo; cavalos: passageiro recebe metade do dano de queda além da distância segura.
+
 ## Lacunas abertas
 
 | Java | O que falta | Motivo |
 |---|---|---|
 | `content/world/ShowcaseAutomation.java` e `ExhibitionGalleryManager.java` | Comandos de showcase, cinemática e galeria. | Não portado: cerca de 7.000 linhas de demonstração, sem efeito na jogabilidade. A API registra comandos; câmera cinemática não verificada. |
-| `client/gui/*Screen.java` | Rótulos que o Java mostra e o porte não desenha (datapad, incubadora, acumulador, trocador de calor, condensador, dessalinizador, irrigação). | Não portado: exige redesenhar essas telas, não é só tradução. |
-| `client` (`SpaceSuitClientTooltip`) | Tooltip do traje espacial. | Não portado; a API permite. |
+| `client/gui/SurvivalDatapadScreen.java` | Aba VI (multiblocos) com ponder e holograma, botão de limpar holograma, dica `[R / ENTER / CLIQUE: RESGATAR]`. | São funções, não só rótulos: o porte não tem a projeção holográfica nem resgate por teclado, então a dica seria falsa. |
 | `lang` | Linhas de tooltip de 5 chips e 4 comidas. | As chaves não existem nos arquivos de idioma do Java. |
-| `content/entity/CyberSteedEntity.java` | Avisos de sem carga e de exige override. | Não portado; não foram localizados os pontos equivalentes. |
-| `mixin/AbstractHorseMixin.java` | Montar correndo, dano reduzido ao passageiro e não abrir o inventário. | Só os atributos de queda foram portados; o resto não foi verificado na API. |
+| `content/entity/CyberSteedEntity.java` | Compartimento de carga e o aviso de sem módulo de carga (`cyber_steed_no_cargo`). | O Java avisa em `openCustomInventoryScreen` (tecla de inventário montado). O porte não tem o baú de carga, e a API não tem gancho de servidor para essa tecla em montaria que não é cavalo; exige um caminho próprio cliente-servidor junto com o baú. |
+| `mixin/AbstractHorseMixin.java` | Agachado com item na mão que não é armadura, não abrir o inventário do cavalo. | O Java troca só o resultado de `isSecondaryUseActive` dentro do `mobInteract`. A API só permite substituir a interação inteira (`entity_interact`), o que perderia alimentar, selar e montar do vanilla. |
 | `client/mixin/ToastManagerMixin.java`, `TutorialMixin.java`, `ChatComponentAdaptiveMixin.java`, `HudAdaptiveTextMixin.java` | Supressão de toasts e tutorial; texto adaptativo. | Não verificado. |
 
 `entity.cargo_drone.flight` existe em `sounds.json`, mas o Java também nunca o toca.

@@ -54,6 +54,37 @@ impl ItemPart for Description {
     }
 }
 
+const SUIT_MODULES: [&str; 9] = [
+    "§a✔ §bJetpack §7(Propulsão Contínua)",
+    "§a✔ §bBateria §7(Capacidade Aumentada)",
+    "§a✔ §bFiltro Térmico §7(Proteção Clima)",
+    "§a✔ §bVisor Tático §7(HUD Telemetria)",
+    "§a✔ §bScanner Sísmico §7(Vibrações)",
+    "§e✦ §6Chip Planador §7(Voo Planado)",
+    "§e✦ §6Chip Expansor §7(Carga Dobrada)",
+    "§e✦ §6Esquiva Tática §7(Teleporte)",
+    "§b∞ §3Mugen §7(Barreira Assintótica)",
+];
+
+pub fn module_lines(modules: u16) -> Vec<&'static str> {
+    SUIT_MODULES.iter().enumerate().filter(|(at, _)| modules & (1 << at) != 0).map(|(_, line)| *line).collect()
+}
+
+struct SuitModules;
+
+#[mod_api::horizon_part]
+impl ItemPart for SuitModules {
+    fn tooltip(&self, _: &dyn ClientHost, event: &mut TooltipEvent<'_>) {
+        let Some(modules) = crate::ui_sync::suit_modules() else { return };
+        event.lines.push((key("tooltip.sandstorm.suit_modules_title"), GOLD));
+        let installed = module_lines(modules);
+        if installed.is_empty() {
+            event.lines.push((key("tooltip.sandstorm.suit_no_modules"), DARK_GRAY));
+        }
+        event.lines.extend(installed.into_iter().map(|text| (Text::literal(text), OWN)));
+    }
+}
+
 struct Technical(&'static [Line]);
 
 #[mod_api::horizon_part]
@@ -129,6 +160,10 @@ pub fn register(r: &mut dyn Registrar) {
     for &(item, lines) in DESCRIPTIONS {
         let id = r.item_key(&format!("sandstorm:{item}"));
         r.item_part(id, Description(lines));
+    }
+    for (_, _, piece) in crate::event_suit::SUIT_PIECES {
+        let id = r.item_key(piece);
+        r.item_part(id, SuitModules);
     }
     let id = r.item_key(&format!("sandstorm:{VIBRO_BLADE}"));
     r.item_part(id, VibroBlade);

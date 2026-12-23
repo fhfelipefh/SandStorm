@@ -18,7 +18,7 @@ pub fn fill_template(template: &str, args: &[String]) -> String {
         if let Some(after) = tail.strip_prefix('%') {
             out.push('%');
             rest = after;
-        } else if let Some(after) = tail.strip_prefix('s') {
+        } else if let Some(after) = tail.strip_prefix(['s', 'd']) {
             out.push_str(next.next().map_or("", String::as_str));
             rest = after;
         } else {
