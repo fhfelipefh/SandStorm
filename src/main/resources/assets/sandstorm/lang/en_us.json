@@ -1853,5 +1853,14 @@
   "block.sandstorm.emp_net_emitter": "EMP Net Emitter",
   "item.sandstorm.emp_net_emitter": "EMP Net Emitter",
   "tooltip.sandstorm.emp_net_emitter_desc1": "Blocks and stuns electronic mobs only.",
-  "tooltip.sandstorm.emp_net_emitter_desc2": "Organic mobs are not affected."
+  "tooltip.sandstorm.emp_net_emitter_desc2": "Organic mobs are not affected.",
+  "tooltip.sandstorm.seismic_sonar_chip": "Reveals what moves under the sand",
+  "tooltip.sandstorm.jetboot_module": "Short thrusts from the boots",
+  "tooltip.sandstorm.gravitational_magnet_chip": "Pulls nearby items to you",
+  "tooltip.sandstorm.osmotic_recycler_module": "Recycles water inside the suit",
+  "tooltip.sandstorm.kinetic_deflector_chip": "Deflects incoming projectiles",
+  "tooltip.sandstorm.thermal_nutrient_paste": "Restores body temperature to 37 °C",
+  "tooltip.sandstorm.electrolyte_juice": "Recharges 500 energy in the suit",
+  "tooltip.sandstorm.cryo_glazed_ration": "Frozen ration for long expeditions",
+  "tooltip.sandstorm.hydroponic_feast": "A full meal grown in the dome"
 }

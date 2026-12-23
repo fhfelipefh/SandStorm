@@ -1,7 +1,9 @@
 package com.fhfelipefh.sandstorm.content.entity;
 
+import com.fhfelipefh.sandstorm.content.sound.SandStormSoundEvents;
 import com.fhfelipefh.sandstorm.component.EnergyStorageComponent;
 import com.fhfelipefh.sandstorm.util.NumberFormat;
+import net.minecraft.sounds.SoundEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
@@ -40,6 +42,11 @@ public class CargoDroneEntity extends PathfinderMob {
     protected void registerGoals() {
         this.goalSelector.addGoal(1, new FloatGoal(this));
         this.goalSelector.addGoal(2, new RandomStrollGoal(this, 0.6));
+    }
+
+    @Override
+    protected SoundEvent getAmbientSound() {
+        return SandStormSoundEvents.CARGO_DRONE_FLIGHT;
     }
 
     public EnergyStorageComponent getEnergyStorage() {

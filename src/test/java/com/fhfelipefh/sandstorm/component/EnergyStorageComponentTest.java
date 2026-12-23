@@ -1,5 +1,6 @@
 package com.fhfelipefh.sandstorm.component;
 
+import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -80,5 +81,14 @@ class EnergyStorageComponentTest {
         storage.setStoredEnergy(100);
 
         assertEquals(0.5, storage.getEnergyRatio(), 0.001);
+    }
+
+    @Test
+    void generatorStoresOwnEnergyButRefusesExternalCharge() {
+        EnergyStorageComponent generator = new EnergyStorageComponent(100L, 0L, 50L);
+        Assertions.assertEquals(0L, generator.receiveEnergy(40L));
+        Assertions.assertEquals(40L, generator.generateEnergy(40L));
+        Assertions.assertEquals(60L, generator.generateEnergy(500L));
+        Assertions.assertEquals(100L, generator.getStoredEnergy());
     }
 }

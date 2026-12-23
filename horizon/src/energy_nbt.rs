@@ -25,6 +25,15 @@ pub fn receive(stored: i64, capacity: i64, max_receive: i64, amount: i64) -> i64
     storage.stored_energy()
 }
 
+pub fn generate(stored: i64, capacity: i64, amount: i64) -> i64 {
+    let Ok(mut storage) = EnergyStorage::new(capacity, 0, 0) else {
+        return stored;
+    };
+    storage.set_stored_energy(stored);
+    storage.generate_energy(amount);
+    storage.stored_energy()
+}
+
 pub fn neighbors(pos: [i32; 3]) -> [[i32; 3]; 6] {
     let [x, y, z] = pos;
     [

@@ -69,7 +69,7 @@ public class StormWindTurbineBlockEntity extends BlockEntity {
         this.currentGenerationRate = generated;
 
         if (generated > 0) {
-            this.energyStorage.receiveEnergy(generated);
+            this.energyStorage.generateEnergy(generated);
             setChanged();
         }
 

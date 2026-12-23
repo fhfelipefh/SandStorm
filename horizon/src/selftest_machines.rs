@@ -189,13 +189,13 @@ fn generators() -> Vec<Scenario> {
         .expect_delta(AT, "energy", 20, 1200);
     all.push(s);
 
-    let mut s = placed(1, "basic_thermal_generator_burns_coal_but_java_max_receive_is_zero");
+    let mut s = placed(1, "basic_thermal_generator_burns_coal_and_stores_energy");
     s.set(AT, "sandstorm:basic_thermal_generator").load(AT, 0, "minecraft:coal", 1).wait(10)
-        .expect_item(AT, 0, "", 0).expect_delta(AT, "energy", 20, 0).expect_delta(AT, "burn_time", 20, -20);
+        .expect_item(AT, 0, "", 0).expect_delta(AT, "energy", 20, 320).expect_delta(AT, "burn_time", 20, -20);
     all.push(s);
 
-    let mut s = placed(2, "storm_wind_turbine_java_max_receive_is_zero");
-    s.set(AT, "sandstorm:storm_wind_turbine").wait(10).expect_delta(AT, "energy", 20, 0).expect_int(AT, "generation_rate", 30);
+    let mut s = placed(2, "storm_wind_turbine_stores_generated_energy");
+    s.set(AT, "sandstorm:storm_wind_turbine").wait(10).expect_delta(AT, "energy", 20, 600).expect_int(AT, "generation_rate", 30);
     all.push(s);
 
     let mut s = placed(3, "heat_exchanger_base_2500_per_tick");

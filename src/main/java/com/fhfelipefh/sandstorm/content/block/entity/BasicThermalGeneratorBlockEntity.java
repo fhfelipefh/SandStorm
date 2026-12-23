@@ -136,7 +136,7 @@ public class BasicThermalGeneratorBlockEntity extends BlockEntity implements Wor
 
         if (burnTime > 0) {
             burnTime--;
-            energyStorage.receiveEnergy(GENERATION_RATE);
+            energyStorage.generateEnergy(GENERATION_RATE);
             dirty = true;
         }
 

@@ -44,6 +44,15 @@ impl EnergyStorage {
         inserted
     }
 
+    pub fn generate_energy(&mut self, amount: i64) -> i64 {
+        if amount <= 0 {
+            return 0;
+        }
+        let generated = amount.min(self.capacity - self.stored_energy);
+        self.stored_energy += generated;
+        generated
+    }
+
     pub fn extract_energy(&mut self, amount: i64) -> i64 {
         if amount <= 0 {
             return 0;
@@ -200,6 +209,15 @@ mod tests {
 #[cfg(test)]
 mod energy_storage_component_test {
     use super::*;
+
+    #[test]
+    fn generator_stores_own_energy_but_refuses_external_charge() {
+        let mut generator = EnergyStorage::new(100, 0, 50).unwrap();
+        assert_eq!(generator.receive_energy(40), 0);
+        assert_eq!(generator.generate_energy(40), 40);
+        assert_eq!(generator.generate_energy(500), 60);
+        assert_eq!(generator.stored_energy(), 100);
+    }
 
     #[test]
     fn should_initialize_with_zero_stored_energy() {

@@ -42,7 +42,7 @@ public class HandCrankedGeneratorBlockEntity extends BlockEntity {
     }
 
     public void crank(int energyAmount, int durationTicks) {
-        this.energyStorage.receiveEnergy(energyAmount);
+        this.energyStorage.generateEnergy(energyAmount);
         this.activeTicks = Math.min(200, this.activeTicks + durationTicks);
         if (this.level != null && !this.level.isClientSide()) {
             HandCrankedGeneratorManager.registerActive(this.level.dimension(), this.worldPosition, this.activeTicks);

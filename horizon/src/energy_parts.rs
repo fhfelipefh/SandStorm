@@ -294,7 +294,7 @@ impl EnergyPart {
         let mut energy = nbt::read(data, ENERGY, 0);
         if burn > 0 {
             burn -= 1;
-            energy = nbt::receive(energy, BASIC_CAPACITY, rules::BASIC_MAX_RECEIVE, rules::BASIC_GENERATION);
+            energy = nbt::generate(energy, BASIC_CAPACITY, rules::BASIC_GENERATION);
         }
         if burn == 0 && energy < BASIC_CAPACITY {
             let duration = items[0].as_ref().and_then(|stack| host.item_burn_time(stack.item())).unwrap_or(0);
@@ -413,7 +413,7 @@ impl EnergyPart {
         let generated =
             rules::turbine_generation(sky, tick.pos[1], thundering, event_weather::intensity());
         let mut energy = nbt::read(data, ENERGY, 0);
-        energy = nbt::receive(energy, rules::TURBINE_CAPACITY, rules::TURBINE_MAX_RECEIVE, generated);
+        energy = nbt::generate(energy, rules::TURBINE_CAPACITY, generated);
         for pos in nbt::neighbors(tick.pos) {
             if energy <= 0 {
                 break;
@@ -657,10 +657,9 @@ impl EnergyPart {
         };
         let mut data = entity.data(host).unwrap_or_default();
         let active = (nbt::read(&data, "active_ticks", 0) + rules::CRANK_TICKS).min(rules::CRANK_MAX_TICKS);
-        let energy = nbt::receive(
+        let energy = nbt::generate(
             nbt::read(&data, ENERGY, 0),
             rules::CRANK_CAPACITY,
-            rules::CRANK_MAX_RECEIVE,
             rules::CRANK_ENERGY,
         );
         data.clear();

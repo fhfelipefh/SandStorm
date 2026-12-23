@@ -41,6 +41,15 @@ public class EnergyStorageComponent {
         return inserted;
     }
 
+    public long generateEnergy(long amount) {
+        if (amount <= 0) {
+            return 0;
+        }
+        long generated = Math.min(amount, capacity - storedEnergy);
+        this.storedEnergy += generated;
+        return generated;
+    }
+
     public long extractEnergy(long amount) {
         if (amount <= 0) {
             return 0;

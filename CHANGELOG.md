@@ -2,6 +2,18 @@
 
 Todas as alterações notáveis no projeto **SandStorm** serão documentadas neste arquivo.
 
+## [1.19.133] - 2026-12-23
+
+### 🔧 Correções
+* **Geradores**: a turbina eólica de tempestade, o gerador térmico básico e o gerador de manivela voltam a acumular a energia que produzem.
+* **Armadilhas finas**: armadilhas de piso baixas disparam ao contato de entidades.
+* **Impressora 3D**: todas as receitas listadas podem ser produzidas, permitindo concluir as missões.
+* **Dicas de itens**: 5 chips de traje e 4 alimentos espaciais agora têm descrição traduzida.
+* **Drone de carga**: o som de voo passa a tocar.
+* **Garrafas de água**: texturas próprias para água potável e salobra.
+
+---
+
 ## [1.19.112] - 2026-11-17
 
 ### 🧭 Variações Direcionais e Orientação 3D de Blocos Decorativos e Industriais

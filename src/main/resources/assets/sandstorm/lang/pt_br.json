@@ -1853,5 +1853,14 @@
   "block.sandstorm.emp_net_emitter": "Emissor de Rede EMP",
   "item.sandstorm.emp_net_emitter": "Emissor de Rede EMP",
   "tooltip.sandstorm.emp_net_emitter_desc1": "Bloqueia e paralisa só mobs eletrônicos.",
-  "tooltip.sandstorm.emp_net_emitter_desc2": "Mobs orgânicos não são afetados."
+  "tooltip.sandstorm.emp_net_emitter_desc2": "Mobs orgânicos não são afetados.",
+  "tooltip.sandstorm.seismic_sonar_chip": "Revela o que se move sob a areia",
+  "tooltip.sandstorm.jetboot_module": "Impulsos curtos a partir das botas",
+  "tooltip.sandstorm.gravitational_magnet_chip": "Atrai itens próximos",
+  "tooltip.sandstorm.osmotic_recycler_module": "Recicla água dentro do traje",
+  "tooltip.sandstorm.kinetic_deflector_chip": "Desvia projéteis recebidos",
+  "tooltip.sandstorm.thermal_nutrient_paste": "Restaura a temperatura para 37 °C",
+  "tooltip.sandstorm.electrolyte_juice": "Recarrega 500 de energia do traje",
+  "tooltip.sandstorm.cryo_glazed_ration": "Ração gelada para longas expedições",
+  "tooltip.sandstorm.hydroponic_feast": "Refeição completa cultivada no domo"
 }
