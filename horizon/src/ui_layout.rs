@@ -1,4 +1,4 @@
-use mod_api::{Screen, ScreenSlot};
+use mod_api::Screen;
 
 pub const MACHINE4: &str = "sandstorm:machine4";
 pub const MACHINE5: &str = "sandstorm:machine5";
@@ -105,10 +105,7 @@ fn screen(width: f32, height: f32, inventory_y: f32, positions: Vec<Option<[f32;
     Screen {
         width,
         height,
-        slots: positions
-            .into_iter()
-            .map(|at| at.map(|position| ScreenSlot { position, no_item_icon: None }))
-            .collect(),
+        slots: positions,
         inventory_y,
         inventory_x: 8.0,
         ..Screen::default()

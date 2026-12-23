@@ -2,7 +2,7 @@ use crate::item_fx as fx;
 use crate::item_suit;
 use mod_api::{
     EntityRef, Hand, Host, HostSide, InteractionResult, ItemPart, LivingEntityUseItemFinishEvent, LivingRef,
-    PlayerRef, Registrar, ServerHost, Tag, Text, UseAnimation, UseAnimationEvent, UseDurationEvent, UseItemEvent,
+    PlayerRef, Registrar, ServerHost, Tag, Text, UseAnimation, UseAnimationV2Event, UseDurationEvent, UseItemEvent,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -215,7 +215,7 @@ impl ItemPart for ConsumablePart {
         event.duration = 32;
     }
 
-    fn use_animation(&self, _: &dyn Host, event: &mut UseAnimationEvent<'_>) {
+    fn use_animation_v2(&self, _: &dyn Host, event: &mut UseAnimationV2Event<'_>) {
         *event.animation = if self.0.drink { UseAnimation::Drink } else { UseAnimation::Eat };
     }
 

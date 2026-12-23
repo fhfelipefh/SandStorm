@@ -1,6 +1,6 @@
 use crate::item_fx as fx;
 use mod_api::{SpawnReason, 
-    BlockKey, BlockPart, BlockState, Hand, InteractionResult, LevelRef, LevelWriteHost, NeighborChangedEvent,
+    BlockKey, BlockPart, BlockState, Hand, InteractionResult, LevelRef, LevelWriteHost, NeighborChangedV2Event,
     OnPlaceEvent, PlayerRef, Registrar, ServerHost, UseItemOnEvent, UseWithoutItemEvent,
 };
 use std::collections::HashSet;
@@ -249,7 +249,7 @@ impl BlockPart for FixturePart {
         }
     }
 
-    fn neighbor_changed(&self, level: &mut dyn LevelWriteHost, event: &mut NeighborChangedEvent) {
+    fn neighbor_changed_v2(&self, level: &mut dyn LevelWriteHost, event: &mut NeighborChangedV2Event) {
         if self.0 == Fixture::Gate {
             let pos = [event.pos.x, event.pos.y, event.pos.z];
             gate_signal(level, event.dimension.key().id(), pos, event.state);

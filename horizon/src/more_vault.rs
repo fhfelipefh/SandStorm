@@ -1,7 +1,7 @@
 use crate::item_fx as fx;
 use crate::more_common as common;
 use mod_api::{
-    BlockPart, InteractionResult, LevelHost, LevelRef, LevelWriteHost, NeighborChangedEvent, PlayerRef, Registrar,
+    BlockPart, InteractionResult, LevelHost, LevelRef, LevelWriteHost, NeighborChangedV2Event, PlayerRef, Registrar,
     ServerHost, SetPlacedByEvent, StateForPlacementEvent, UseWithoutItemEvent,
 };
 use std::collections::HashSet;
@@ -174,7 +174,7 @@ impl BlockPart for DoorPart {
         common::lock(&SIGNALS).push((level.dimension_id().to_owned(), event.pos));
     }
 
-    fn neighbor_changed(&self, _: &mut dyn LevelWriteHost, event: &mut NeighborChangedEvent) {
+    fn neighbor_changed_v2(&self, _: &mut dyn LevelWriteHost, event: &mut NeighborChangedV2Event) {
         let mut signals = common::lock(&SIGNALS);
         if signals.len() < 1024 {
             signals.push((event.dimension.key().id().to_owned(), [event.pos.x, event.pos.y, event.pos.z]));

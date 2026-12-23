@@ -168,7 +168,6 @@ pub fn container(
             inputs: inputs.to_vec(),
             outputs: outputs.to_vec(),
             menu: Some(menu.to_owned()),
-            facing: None,
         },
     );
 }

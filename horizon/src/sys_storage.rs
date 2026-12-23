@@ -453,7 +453,6 @@ pub fn drive_container() -> ModContainer {
         inputs: slots,
         outputs: Vec::new(),
         menu: Some("sandstorm:drive".to_owned()),
-        facing: None,
     }
 }
 
