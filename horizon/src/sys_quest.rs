@@ -348,6 +348,9 @@ pub fn ui_statuses(host: &mut dyn ServerHost, player: u128) -> Option<(String, u
 }
 
 pub fn use_datapad(host: &mut dyn ServerHost, player: u128) {
+    if util::sneaking(host, player) && crate::datapad_blueprints::clear(host, player) {
+        return;
+    }
     if !util::sneaking(host, player) {
         let console = crate::ui_console::Console::Datapad { chapter: None, page: 0 };
         if !crate::ui_console::open(host, player, console, None) {

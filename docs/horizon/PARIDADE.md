@@ -33,15 +33,34 @@ Verificado só por `cargo test` e `cargo horizon-mod check`; nada foi conferido 
 - Aviso e som de "exige override" no cavalo cibernético não domado.
 - Cavalos, lhamas e camelos: montar correndo; cavalos: passageiro recebe metade do dano de queda além da distância segura.
 
+## Fechado na quarta rodada
+
+Verificado só por `cargo test` e `cargo horizon-mod check`; nada foi conferido no jogo, e o cenário novo do autoteste (`cyber_steed_cargo_drops_once_on_death`) ainda não foi rodado.
+
+- Datapad, aba VI (multiblocos): lista, ponder, holograma no mundo, botão de dispensar, Shift + clique para dispensar e atalhos (R, Enter, Espaço, H, 1 a 6, setas e Esc) com a dica de resgate (`src/datapad_blueprints.rs`, `src/ui_console.rs`).
+- Baú de carga do corcel cibernético pela tecla de inventário montado, com o aviso sem módulo (`src/steed_cargo.rs`).
+- Cavalos e lhamas domados: agachado com item na mão não abre o inventário (`src/vanilla_tweaks.rs`).
+
+Diferenças em relação ao Java:
+
+| Item | Java | Porte |
+|---|---|---|
+| Ponder | Vista 3D animada. | Planta vista de cima, uma camada Y por vez, com legenda. Cores e posições são as do Java. |
+| Holograma | Desenhado no cliente, com cantoneiras, pulso, destaque do bloco mirado e texto de três linhas traduzido. | Caixas de linhas reenviadas pelo servidor a cada 10 ticks (o progresso atrasa até meio segundo). Texto com o id da estrutura em inglês e a contagem. Só aparece na dimensão em que foi projetado e some ao sair do servidor. |
+| Botão de dispensar | Convive com o link orbital no cabeçalho. | Ocupa o lugar do texto do link enquanto há holograma. |
+| Legenda dos blocos | Rótulo de função fixo em português. | Nome traduzido do bloco. |
+| Baú de carga | `ChestMenu` comum: cursor, dividir e juntar pilhas, shift-clique. | Menu virtual: um clique move a pilha inteira para o inventário ou para o primeiro espaço livre do baú; não junta pilhas. |
+| Carga na morte | Cai só com `doMobLoot` ligado. | Cai sempre, para nada se perder. |
+| Carga em remoção sem morte (`/data`, descarte) | Perdida. | Perdida: `entity_leave_level` não distingue descarte de descarregamento. |
+| Carga ao trocar de dimensão | Segue a entidade. | Depende de o anexo do mod acompanhar a entidade; não conferido. |
+| Cavalo agachado | Só o resultado de `isSecondaryUseActive` muda dentro do `mobInteract`. | Com sela ou etiqueta, o porte solta o agachar até o fim do tick; com outro item, monta direto. Uma soltura da tecla nesse mesmo tick pode ficar marcada como agachado até a próxima tecla de movimento. |
+
 ## Lacunas abertas
 
 | Java | O que falta | Motivo |
 |---|---|---|
 | `content/world/ShowcaseAutomation.java` e `ExhibitionGalleryManager.java` | Comandos de showcase, cinemática e galeria. | Não portado: cerca de 7.000 linhas de demonstração, sem efeito na jogabilidade. A API registra comandos; câmera cinemática não verificada. |
-| `client/gui/SurvivalDatapadScreen.java` | Aba VI (multiblocos) com ponder e holograma, botão de limpar holograma, dica `[R / ENTER / CLIQUE: RESGATAR]`. | São funções, não só rótulos: o porte não tem a projeção holográfica nem resgate por teclado, então a dica seria falsa. |
 | `lang` | Linhas de tooltip de 5 chips e 4 comidas. | As chaves não existem nos arquivos de idioma do Java. |
-| `content/entity/CyberSteedEntity.java` | Compartimento de carga e o aviso de sem módulo de carga (`cyber_steed_no_cargo`). | O Java avisa em `openCustomInventoryScreen` (tecla de inventário montado). O porte não tem o baú de carga, e a API não tem gancho de servidor para essa tecla em montaria que não é cavalo; exige um caminho próprio cliente-servidor junto com o baú. |
-| `mixin/AbstractHorseMixin.java` | Agachado com item na mão que não é armadura, não abrir o inventário do cavalo. | O Java troca só o resultado de `isSecondaryUseActive` dentro do `mobInteract`. A API só permite substituir a interação inteira (`entity_interact`), o que perderia alimentar, selar e montar do vanilla. |
 | `client/mixin/ToastManagerMixin.java`, `TutorialMixin.java`, `ChatComponentAdaptiveMixin.java`, `HudAdaptiveTextMixin.java` | Supressão de toasts e tutorial; texto adaptativo. | Não verificado. |
 
 `entity.cargo_drone.flight` existe em `sounds.json`, mas o Java também nunca o toca.
