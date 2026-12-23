@@ -2,7 +2,7 @@ use crate::item_fx as fx;
 use crate::more_common as common;
 use mod_api::{
     BlockKey, BlockPart, EntityInsideEvent, EntityRef, InteractionResult, LevelRandomHost, LevelRef, LevelWriteHost,
-    LivingRef, NeighborChangedEvent, OnPlaceEvent, Registrar, ServerHost, SetPlacedByEvent, SpawnReason,
+    LivingRef, NeighborChangedV2Event, OnPlaceEvent, Registrar, ServerHost, SetPlacedByEvent, SpawnReason,
     StateForPlacementEvent, TickBlockEvent, UseWithoutItemEvent,
 };
 use std::collections::HashSet;
@@ -724,7 +724,7 @@ impl BlockPart for TrapPart {
         }
     }
 
-    fn neighbor_changed(&self, level: &mut dyn LevelWriteHost, event: &mut NeighborChangedEvent) {
+    fn neighbor_changed_v2(&self, level: &mut dyn LevelWriteHost, event: &mut NeighborChangedV2Event) {
         let pos = [event.pos.x, event.pos.y, event.pos.z];
         let latched = matches!(self.trap, Trap::SpikeWall | Trap::Sprayer);
         if latched || level.has_neighbor_signal(pos) {

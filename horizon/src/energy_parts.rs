@@ -141,7 +141,7 @@ fn container(kind: Kind) -> Option<ModContainer> {
         ),
         _ => return None,
     };
-    Some(ModContainer { slots, faces, inputs, outputs, menu: Some(menu.to_owned()), facing: None })
+    Some(ModContainer { slots, faces, inputs, outputs, menu: Some(menu.to_owned()) })
 }
 
 fn accepts(kind: Kind, slot: usize, item: &str) -> bool {

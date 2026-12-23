@@ -429,7 +429,6 @@ pub fn container() -> ModContainer {
         inputs: slots,
         outputs: Vec::new(),
         menu: Some(crate::ui_layout::MACHINE18.to_owned()),
-        facing: None,
     }
 }
 

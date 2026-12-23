@@ -6,7 +6,7 @@ use crate::more_piston_structure::{AIR, Cell, Material, Plan, Reaction, Resolver
 use mod_api::HostBlockStates;
 use mod_api::{
     BlockEntityPart, BlockEntityTickEvent, BlockEntityTicksEvent, BlockPart, BlockState, Host, InteractionResult,
-    LevelRef, LevelWriteHost, NeighborChangedEvent, OnPlaceEvent, PlayerRef, PushReaction, Registrar, ServerHost,
+    LevelRef, LevelWriteHost, NeighborChangedV2Event, OnPlaceEvent, PlayerRef, PushReaction, Registrar, ServerHost,
     SetPlacedByEvent, Text, UseItemOnEvent, UseWithoutItemEvent,
 };
 use std::collections::HashSet;
@@ -333,7 +333,7 @@ pub struct PistonPart(pub Piston);
 
 #[mod_api::horizon_part]
 impl BlockPart for PistonPart {
-    fn neighbor_changed(&self, _: &mut dyn LevelWriteHost, event: &mut NeighborChangedEvent) {
+    fn neighbor_changed_v2(&self, _: &mut dyn LevelWriteHost, event: &mut NeighborChangedV2Event) {
         queue(event.dimension.key().id(), [event.pos.x, event.pos.y, event.pos.z]);
     }
 

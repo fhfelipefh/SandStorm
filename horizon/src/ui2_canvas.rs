@@ -1,5 +1,5 @@
 use crate::ui_layout;
-use mod_api::{ClientHost, DrawContext, Identifier, Screen, ScreenSlot};
+use mod_api::{ClientHost, DrawContext, Identifier, Screen};
 
 pub const CYAN: u32 = 0xFF00_E5FF;
 pub const MUTED: u32 = 0xFF78_909C;
@@ -61,7 +61,7 @@ pub fn panel_screen(width: f32, height: f32, inventory: Option<[f32; 2]>, slots:
     Screen {
         width,
         height,
-        slots: slots.into_iter().map(|at| at.map(|position| ScreenSlot { position, no_item_icon: None })).collect(),
+        slots,
         inventory_x,
         inventory_y,
         own_labels: true,
