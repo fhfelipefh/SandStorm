@@ -32,6 +32,10 @@ pub trait Machine: Send + Sync + 'static {
 
     fn press(&self, _button: usize, _fields: &mut Fields) {}
 
+    fn button_label(&self, _host: &dyn mod_api::ClientHost, _button: usize, _data: &[i32]) -> Option<String> {
+        None
+    }
+
     fn sneak_use(&self, _host: &mut dyn ServerHost, _player: u128, _pos: [i32; 3]) -> Option<InteractionResult> {
         None
     }
@@ -110,7 +114,11 @@ impl BlockEntityPart for ProcPart {
         for (index, label) in self.machine.buttons().iter().enumerate() {
             let top = y + BUTTON_TOP + index as f32 * (BUTTON_HEIGHT + 2.0);
             event.draw.fill([x + HUD_X, top, BUTTON_WIDTH, BUTTON_HEIGHT], 0xC020_2020);
-            event.draw.text(&hud_text(host, &hud_line(label, Vec::new())), [x + HUD_X + 3.0, top + 2.0], 0xFFFF_FFFF, false);
+            let text = self
+                .machine
+                .button_label(host, index, event.data)
+                .unwrap_or_else(|| hud_text(host, &hud_line(label, Vec::new())));
+            event.draw.text(&text, [x + HUD_X + 3.0, top + 2.0], 0xFFFF_FFFF, false);
         }
     }
 

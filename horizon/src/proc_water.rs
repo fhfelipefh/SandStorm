@@ -367,7 +367,7 @@ impl Machine for IrrigationPump {
         write_int(&mut fields.nbt, "connectedSprinklers", sprinklers);
         write_int(&mut fields.nbt, "pressureRadius", radius);
         write_int(&mut fields.nbt, "active", i32::from(active));
-        fields.data = vec![energy, water, nutrients, sprinklers, radius];
+        fields.data = vec![energy, water, nutrients, sprinklers, radius, i32::from(active)];
     }
 }
 

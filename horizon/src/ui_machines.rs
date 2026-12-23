@@ -1,4 +1,5 @@
-use crate::ui2_canvas::{tr, trf};
+use crate::ui2_canvas::{Canvas, tr, trf};
+use crate::ui_labels;
 use crate::ui_layout::{self as layout, Bars, CONSTRUCTOR, ENERGY_BAR, PROGRESS_BAR};
 use crate::{chemical_refinery, desalination, energy_machines as rules, geothermal, hydroponic, thermal_generator};
 use mod_api::{
@@ -8,6 +9,7 @@ use mod_api::{
 use std::sync::Mutex;
 
 const CORE: &str = "morphing_matrix_core";
+const ACCUMULATOR: &str = "solid_state_accumulator";
 const BUTTON: [f32; 4] = [8.0, 58.0, 90.0, 14.0];
 const CORE_BUTTON: [f32; 4] = [72.0, 18.0, 96.0, 14.0];
 const PHASES: [&str; 4] = ["solid", "liquefying", "liquid", "solidifying"];
@@ -92,6 +94,7 @@ fn button(name: &str) -> Option<([f32; 4], &'static str)> {
     match name {
         CONSTRUCTOR => Some((BUTTON, "gui.sandstorm.hz.constructor.next")),
         CORE => Some((CORE_BUTTON, "gui.sandstorm.hz.morphing.save")),
+        ACCUMULATOR => Some((ui_labels::MODE_BUTTON, "")),
         _ => None,
     }
 }
@@ -123,6 +126,10 @@ impl BlockEntityPart for ScreenPart {
             match self.name {
                 CONSTRUCTOR => crate::sys_megastructure::cycle_blueprint(host, player, pos),
                 CORE => crate::sys_morphing::save_blueprint(host, player, pos),
+                ACCUMULATOR => {
+                    let mode = crate::energy_nbt::read(&event.entity.nbt, "mode", 0);
+                    crate::energy_nbt::write(&mut event.entity.nbt, "mode", (mode + 1).rem_euclid(3));
+                }
                 _ => {}
             }
         }
@@ -130,7 +137,9 @@ impl BlockEntityPart for ScreenPart {
             CONSTRUCTOR => crate::sys_megastructure::ui_data(host, pos),
             CORE => crate::sys_morphing::ui_data(host, pos),
             _ if layout::bars(self.name) == Bars::Published => {
-                Some(published(self.name, self.max_progress, &event.entity.nbt))
+                let mut data = published(self.name, self.max_progress, &event.entity.nbt);
+                data.extend(ui_labels::extras(self.name, &event.entity.nbt, &event.entity.items));
+                Some(data)
             }
             _ => None,
         };
@@ -180,7 +189,9 @@ impl BlockEntityPart for ScreenPart {
         for (line, text) in lines.iter().enumerate() {
             event.draw.text_scaled(text, [x + left, y + top + line as f32 * line_height], 0xFF20_2020, false, scale);
         }
-        if let Some(([left, top, width, height], label)) = button(self.name) {
+        let mut canvas = Canvas { draw: &mut *event.draw, origin: event.origin };
+        ui_labels::draw(host, &mut canvas, self.name, event.data);
+        if let Some(([left, top, width, height], label)) = button(self.name).filter(|_| self.name != ACCUMULATOR) {
             event.draw.fill([x + left, y + top, width, height], 0xFF30_3840);
             event.draw.text(&tr(host, label), [x + left + 4.0, y + top + 3.0], 0xFFFF_FFFF, false);
         }
@@ -188,7 +199,13 @@ impl BlockEntityPart for ScreenPart {
 
     fn screen_tooltip(&self, host: &dyn ClientHost, event: &mut ScreenTooltipEvent<'_>) {
         let kind = layout::bars(self.name);
-        if !self.owns(event.block) || kind == Bars::None {
+        if !self.owns(event.block) {
+            return;
+        }
+        let labels = ui_labels::tooltip(host, self.name, event.data, event.at);
+        let replaced = self.name == ACCUMULATOR && !labels.is_empty();
+        event.lines.extend(labels);
+        if kind == Bars::None || replaced {
             return;
         }
         let [energy, capacity, progress, total] = values(kind, event.data);

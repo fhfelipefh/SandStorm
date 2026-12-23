@@ -15,7 +15,8 @@ pub const HUD_CHANNEL: &str = "sandstorm:hud_sync";
 pub const LAMP_CHANNEL: &str = "sandstorm:flashlight_toggle";
 pub const HUD_LAYER: &str = "sandstorm:survival_hud";
 const PERIOD: u64 = 10;
-const SIZE: usize = 24;
+const SIZE: usize = 26;
+const MODULE_UPGRADES: [&str; 5] = ["jetpack", "battery", "thermal", "visor", "seismic"];
 const DUST: [f32; 3] = [0.74, 0.57, 0.41];
 const LAMP_EFFECT_TICKS: i32 = 300;
 const WARNING: &str = "hud.sandstorm.hz.magnetic_interference";
@@ -33,6 +34,7 @@ pub struct Sync {
     pub interference: u16,
     pub injector: u8,
     pub stims: u16,
+    pub modules: u16,
 }
 
 impl Sync {
@@ -45,6 +47,7 @@ impl Sync {
         bytes.extend(self.temperature.to_be_bytes());
         bytes.extend(self.interference.to_be_bytes());
         bytes.extend(self.stims.to_be_bytes());
+        bytes.extend(self.modules.to_be_bytes());
         bytes.resize(SIZE, 0);
         bytes
     }
@@ -66,6 +69,7 @@ impl Sync {
             injector: bytes[6],
             interference: u16::from_be_bytes([bytes[20], bytes[21]]),
             stims: u16::from_be_bytes([bytes[22], bytes[23]]),
+            modules: u16::from_be_bytes([bytes[24], bytes[25]]),
         })
     }
 
@@ -139,6 +143,7 @@ const IDLE: Client = Client {
         interference: 0,
         injector: 0,
         stims: 0,
+        modules: 0,
     },
     exposure: 0.0,
     ticks: 0,
@@ -148,6 +153,25 @@ static CLIENT: Mutex<Client> = Mutex::new(IDLE);
 
 fn client() -> Client {
     CLIENT.lock().map_or(IDLE, |state| *state)
+}
+
+pub fn module_bits(tags: &[String]) -> u16 {
+    let has = |wanted: &str| tags.iter().any(|tag| tag == wanted);
+    let upgrades = MODULE_UPGRADES.map(|name| has(&format!("{UPGRADE_TAG}{name}")));
+    let expanded =
+        tags.iter().any(|tag| tag.strip_prefix(event_suit::TIER_TAG).is_some_and(|tier| tier != "0"));
+    let chips = [
+        has(&event_suit::chip_tag(ExoSuitChip::GliderModule)),
+        expanded,
+        has(&event_suit::chip_tag(ExoSuitChip::EvasiveReflexThruster)),
+        has(&event_suit::chip_tag(ExoSuitChip::AsymptoticInfinityBarrier)),
+    ];
+    upgrades.into_iter().chain(chips).enumerate().fold(0, |bits, (at, on)| bits | (u16::from(on) << at))
+}
+
+pub fn suit_modules() -> Option<u16> {
+    let sync = client().sync;
+    (sync.capacity > 0).then(|| sync.modules | (u16::from(sync.mugen) << 8))
 }
 
 pub fn reset() {
@@ -267,6 +291,7 @@ fn player_sync(host: &mut dyn ServerHost, player: PlayerRef, sandstorm: bool) {
         interference: take_interference(uuid),
         injector,
         stims,
+        modules: module_bits(&tags),
         armor: u8::try_from(armor).unwrap_or(0),
         lamp,
         energy,
@@ -541,6 +566,7 @@ mod ui_sync_rules {
             interference: 140,
             injector: 3,
             stims: 12,
+            modules: 0x0105,
         };
         assert_eq!(Sync::decode(&sync.encode()), Some(sync));
         assert_eq!(Sync::decode(&[1, 2, 3]), None);

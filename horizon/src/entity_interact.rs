@@ -5,7 +5,9 @@ use crate::entity_mobs::{set_allegiance, wake_from_repair};
 use crate::entity_rules::Species;
 use crate::entity_world::*;
 use crate::item_suit;
-use mod_api::{Text, EntityInteractEvent, EntityRef, Hand, HostSide, InteractionResult, PlayerRef, ServerHost};
+use mod_api::{
+    Text, EntityInteractEvent, EntityRef, Hand, HostSide, InteractionResult, PlayerRef, ServerHost, SoundSource,
+};
 
 const REPROGRAM_COST: i64 = 4000;
 
@@ -103,6 +105,9 @@ pub fn refusal(species: Species, item: &str, state: Target) -> Option<&'static s
             Species::CyberMole if !state.deactivated => Some("message.sandstorm.cyber_mole_firewall_active"),
             _ => None,
         };
+    }
+    if species == Species::CyberSteed && !state.owned && !state.deactivated {
+        return Some("message.sandstorm.cyber_steed_requires_override");
     }
     let hackable = matches!(species, Species::Fanghorn | Species::Frostclaw | Species::Glinthawk | Species::Grazer | Species::CyberMole | Species::Waterwing | Species::Vulture);
     (item == "sandstorm:neural_override_lance" && state.owned && hackable)
@@ -289,6 +294,12 @@ pub fn on_interact(side: HostSide, event: &mut EntityInteractEvent<'_>) -> Optio
     if action == Action::Nothing {
         let key = refusal(species, &item, state_of(&memory, Some(player.uuid()), ridden))?;
         tell(host, player, key);
+        if key == "message.sandstorm.cyber_steed_requires_override"
+            && let Some(level) = player.level(host)
+            && let Some(at) = entity.position(host)
+        {
+            level.play_sound(host, "minecraft:entity.iron_golem.attack", at, SoundSource::Neutral, 0.9, 1.4);
+        }
         return Some(InteractionResult::Success);
     }
     if action == Action::Override {

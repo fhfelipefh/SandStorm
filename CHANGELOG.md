@@ -2,6 +2,13 @@
 
 Todas as alterações notáveis no projeto **SandStorm** serão documentadas neste arquivo.
 
+## [1.19.134] - 2026-12-23
+
+### 🔧 Correções
+* **Ferramentas vanilla**: espadas, picaretas, machados e enxadas voltam a usar a receita original do Minecraft. As substituições por Núcleo de Dados Ancestral tinham todas o mesmo ingrediente, então só uma podia ser fabricada.
+
+---
+
 ## [1.19.133] - 2026-12-23
 
 ### 🔧 Correções

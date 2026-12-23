@@ -4,6 +4,7 @@ use crate::proc_common::{
     read_tank, set_state, shrink, sound, write_int, write_tank,
 };
 use crate::ui_layout::split;
+use crate::ui2_canvas::{tr, trf};
 use mod_api::item::containers::ModBlockEntityFields as Fields;
 use mod_api::{ItemKey, LevelRef, ServerHost, SpawnReason, Tag};
 
@@ -123,6 +124,21 @@ impl Machine for AmnioticIncubator {
 
     fn buttons(&self) -> &'static [&'static str] {
         &["button_species", "button_auto", "button_quota", "button_incubate"]
+    }
+
+    fn button_label(&self, host: &dyn mod_api::ClientHost, button: usize, data: &[i32]) -> Option<String> {
+        let value = |index: usize| data.get(index).copied().unwrap_or(0);
+        let key = |name: &str| format!("gui.sandstorm.incubator.{name}");
+        Some(match button {
+            0 => {
+                let species = SPECIES.get(value(4) as usize).copied().unwrap_or("cow");
+                tr(host, &key(&format!("species_{species}")))
+            }
+            1 => tr(host, &key(if value(5) != 0 { "btn_auto_on" } else { "btn_auto_off" })),
+            2 => trf(host, &key("btn_quota"), &[value(6).to_string()]),
+            3 => tr(host, &key(if value(7) != 0 { "btn_pause" } else { "btn_start" })),
+            _ => return None,
+        })
     }
 
     fn press(&self, button: usize, fields: &mut Fields) {

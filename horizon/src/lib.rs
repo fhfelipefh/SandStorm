@@ -199,6 +199,7 @@ mod ui2_terraformer;
 mod ui2_turret;
 mod ui2_views;
 mod ui_console;
+mod ui_labels;
 mod ui_layout;
 mod ui_machines;
 mod ui_sync;
@@ -440,6 +441,7 @@ impl Hooks for SandStorm {
         entity_hooks::reset();
         ui_machines::reset();
         ui_sync::reset();
+        vanilla_tweaks::reset();
     }
 
     fn menu_slot_take(&self, host: &mut dyn ServerHost, event: &mut mod_api::MenuSlotTakeEvent<'_>) {
@@ -521,6 +523,16 @@ impl Hooks for SandStorm {
         mod_api::Flow::Continue
     }
 
+    fn entity_mount(&self, _: &mut dyn ServerHost, event: &mut mod_api::EntityMountEvent<'_>) -> mod_api::Flow {
+        vanilla_tweaks::track_rider(event);
+        mod_api::Flow::Continue
+    }
+
+    fn living_fall(&self, _: &dyn mod_api::LoopContext, event: &mut mod_api::LivingFallEvent<'_>) -> mod_api::Flow {
+        vanilla_tweaks::soften_rider_fall(event);
+        mod_api::Flow::Continue
+    }
+
     fn living_change_target(&self, host: &dyn mod_api::Host, event: &mut mod_api::LivingChangeTargetEvent<'_>) -> mod_api::Flow {
         if vanilla_tweaks::spare_companions(host, event) {
             return mod_api::Flow::Cancel;
@@ -539,6 +551,9 @@ impl Hooks for SandStorm {
     fn entity_interact(&self, host: mod_api::HostSide, event: &mut mod_api::EntityInteractEvent<'_>) -> Option<mod_api::InteractionResult> {
         let host = match host {
             mod_api::HostSide::Server(server) => {
+                if let Some(result) = vanilla_tweaks::sprint_mount(&mut *server, event) {
+                    return Some(result);
+                }
                 if let Some(result) = more_hooks::entity_interact(&mut *server, event) {
                     return Some(result);
                 }
