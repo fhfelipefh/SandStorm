@@ -204,7 +204,7 @@ mod ui_layout_rules {
     fn slots_stay_inside_the_panel_without_overlapping_bars_or_inventory() {
         for name in every_block() {
             let screen = machine_screen(name).expect(name);
-            let at: Vec<[f32; 2]> = screen.slots.iter().flatten().map(|slot| slot.position).collect();
+            let at: Vec<[f32; 2]> = screen.slots.iter().flatten().copied().collect();
             assert!(!at.is_empty(), "{name}");
             for (index, a) in at.iter().enumerate() {
                 assert!(a[0] + 16.0 <= screen.width && a[1] + 16.0 < screen.inventory_y, "{name} {a:?}");
