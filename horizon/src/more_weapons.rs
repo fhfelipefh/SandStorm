@@ -4,7 +4,7 @@ use crate::more_common as common;
 use crate::more_inventory;
 use mod_api::{
     ArrowPickup, ClipBlock, ClipFluid, Hand, Host, HostSide, HurtEnemyEvent, Identifier, InteractionResult, ItemPart,
-    LevelRef, LivingRef, PlayerRef, Registrar, ReleaseUsingEvent, ServerHost, Text, UseAnimation, UseAnimationEvent,
+    LevelRef, LivingRef, PlayerRef, Registrar, ReleaseUsingEvent, ServerHost, Text, UseAnimation, UseAnimationV2Event,
     UseDurationEvent, UseItemEvent,
 };
 
@@ -209,7 +209,7 @@ impl ItemPart for ChargePart {
         event.duration = HOLD;
     }
 
-    fn use_animation(&self, _: &dyn Host, event: &mut UseAnimationEvent<'_>) {
+    fn use_animation_v2(&self, _: &dyn Host, event: &mut UseAnimationV2Event<'_>) {
         *event.animation = match self.0 {
             Charged::Blaster => UseAnimation::Crossbow,
             Charged::Bow => UseAnimation::Bow,

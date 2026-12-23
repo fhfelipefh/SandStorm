@@ -1,7 +1,7 @@
 use crate::item_fx::hand_slot;
 use mod_api::{
     EntityRef, Hand, Host, HostSide, ItemPart, OnUseTickEvent, Registrar, ServerHost, SoundSource, UseAnimation,
-    UseAnimationEvent, UseDurationEvent,
+    UseAnimationV2Event, UseDurationEvent,
 };
 use std::collections::HashMap;
 use std::sync::{LazyLock, Mutex};
@@ -106,7 +106,7 @@ impl ItemPart for Lance {
         event.duration = HOLD;
     }
 
-    fn use_animation(&self, _: &dyn Host, event: &mut UseAnimationEvent<'_>) {
+    fn use_animation_v2(&self, _: &dyn Host, event: &mut UseAnimationV2Event<'_>) {
         *event.animation = UseAnimation::Spear;
     }
 

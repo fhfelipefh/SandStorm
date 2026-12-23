@@ -1,4 +1,4 @@
-use mod_api::{Screen, ScreenSlot};
+use mod_api::Screen;
 
 pub const MACHINE4: &str = "sandstorm:machine4";
 pub const MACHINE5: &str = "sandstorm:machine5";
@@ -105,10 +105,7 @@ fn screen(width: f32, height: f32, inventory_y: f32, positions: Vec<Option<[f32;
     Screen {
         width,
         height,
-        slots: positions
-            .into_iter()
-            .map(|at| at.map(|position| ScreenSlot { position, no_item_icon: None }))
-            .collect(),
+        slots: positions,
         inventory_y,
         inventory_x: 8.0,
         ..Screen::default()
@@ -207,7 +204,7 @@ mod ui_layout_rules {
     fn slots_stay_inside_the_panel_without_overlapping_bars_or_inventory() {
         for name in every_block() {
             let screen = machine_screen(name).expect(name);
-            let at: Vec<[f32; 2]> = screen.slots.iter().flatten().map(|slot| slot.position).collect();
+            let at: Vec<[f32; 2]> = screen.slots.iter().flatten().copied().collect();
             assert!(!at.is_empty(), "{name}");
             for (index, a) in at.iter().enumerate() {
                 assert!(a[0] + 16.0 <= screen.width && a[1] + 16.0 < screen.inventory_y, "{name} {a:?}");

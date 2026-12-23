@@ -7,7 +7,7 @@ use mod_api::{
     ItemStack, MenuButtonClickEvent, MenuPart, MenuReplace, MenuScreenDrawEvent, MenuScreenEvent, PayloadBytes,
     PayloadDeclaration, PayloadDirection, PayloadHandleError, PayloadId, PayloadProtocol, HandlerThread, Registrar,
     Screen, ScreenCharTypedPreEvent, ScreenKeyPressedPreEvent, ScreenMouseButtonPressedPreEvent,
-    ScreenMouseScrolledPreEvent, ScreenRenderPostEvent, ScreenSlot, ServerHost, SoundPlay, Tag, Text, text::TextStyle,
+    ScreenMouseScrolledPreEvent, ScreenRenderPostEvent, ServerHost, SoundPlay, Tag, Text, text::TextStyle,
     TooltipElement,
 };
 use std::collections::BTreeMap;
@@ -582,7 +582,7 @@ impl MenuPart for TerminalMenu {
         Some(Screen {
             width: WIDTH,
             height: HEIGHT,
-            slots: vec![Some(ScreenSlot { position: [-2000.0, -2000.0], no_item_icon: None })],
+            slots: vec![Some([-2000.0, -2000.0])],
             inventory_y: INVENTORY_Y,
             inventory_x: 8.0,
             own_labels: true,

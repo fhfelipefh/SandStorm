@@ -167,7 +167,7 @@ fn keyed(host: &dyn ClientHost, keys: &[&str]) -> Vec<String> {
 fn empty_hint(name: &str, data: &[i32], at: [f32; 2], slot: usize, mask: usize) -> bool {
     let Some(screen) = layout::machine_screen(name) else { return false };
     let Some(Some(place)) = screen.slots.get(slot) else { return false };
-    let [x, y] = place.position;
+    let [x, y] = *place;
     extra(data, mask) & (1 << slot) != 0 && contains([x, y, 16.0, 16.0], at)
 }
 

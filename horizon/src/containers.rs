@@ -76,7 +76,6 @@ pub fn container(machine: &str) -> Option<ModContainer> {
         inputs: layout.inputs.to_vec(),
         outputs: layout.outputs.to_vec(),
         menu: Some(MENU.to_owned()),
-        facing: None,
     })
 }
 
