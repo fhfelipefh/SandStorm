@@ -2,6 +2,13 @@
 
 Todas as alterações notáveis no projeto **SandStorm** serão documentadas neste arquivo.
 
+## [1.19.135] - 2026-12-23
+
+### 🔧 Correções
+* **Ferramentas vanilla**: desfeita a mudança da 1.19.134. Os padrões vanilla de espadas, picaretas, machados e enxadas voltam a ficar desativados, como planejado.
+
+---
+
 ## [1.19.134] - 2026-12-23
 
 ### 🔧 Correções
