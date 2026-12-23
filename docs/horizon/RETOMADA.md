@@ -31,7 +31,7 @@ Abrir o mundo `sandstorm_fresh` com a variável `SANDSTORM_SELFTEST=1` e ler as 
 - A cápsula alimenta com saturação de 1 tick; a doca não muda a viseira do ciborgue.
 - Algumas partículas de railgun e incubadora são substitutas.
 - Lanterna sem feixe real: dá visão noturna.
-- Terreno aproximado: o Horizon não carrega o `noise_settings`.
+- Terreno aproximado: o Horizon não carrega o `noise_settings`, por isso ele fica fora do pacote desde a 0.1.2.
 - A areia não cai após edições em lote, porque não há atualização de vizinhos.
 - Barreira Mugen contra empurrão e baú bônus sem a opção vanilla não são possíveis pela API.
 

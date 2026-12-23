@@ -690,7 +690,7 @@ def sync_resources():
             if target.exists():
                 shutil.rmtree(target) if target.is_dir() else target.unlink()
             if child.is_dir():
-                shutil.copytree(child, target)
+                shutil.copytree(child, target, ignore=shutil.ignore_patterns("noise_settings"))
             else:
                 target.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(child, target)
