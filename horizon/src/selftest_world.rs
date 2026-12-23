@@ -385,6 +385,37 @@ fn console_counts(index: usize) -> Scenario {
     scenario
 }
 
+fn steed_cargo(index: usize) -> Scenario {
+    let mut scenario = placed(index, "cyber_steed_cargo_drops_once_on_death");
+    let tag = "st_steed_cargo";
+    for (dx, dz) in [(0, 0), (1, 0), (-1, 0), (0, 1), (0, -1)] {
+        scenario.set([dx, -1, dz], "minecraft:stone");
+    }
+    let pos = scenario.pos(0, 0, 0);
+    summon(&mut scenario, "sandstorm:cyber_steed", pos, tag, ",NoAI:1b");
+    scenario.wait(5).check(move |host| {
+        let level = level(host).ok_or_else(|| "overworld: present vs none".to_owned())?;
+        let low = [f64::from(pos[0]) - 4.0, f64::from(pos[1]) - 4.0, f64::from(pos[2]) - 4.0];
+        let high = [f64::from(pos[0]) + 4.0, f64::from(pos[1]) + 4.0, f64::from(pos[2]) + 4.0];
+        let steed = level
+            .entities_in(host, low, high)
+            .unwrap_or_default()
+            .into_iter()
+            .find(|entity| entity.tags(host).is_some_and(|tags| tags.iter().any(|found| found == tag)))
+            .ok_or_else(|| "steed: present vs none".to_owned())?;
+        let filled = crate::steed_cargo::selftest_fill(host, steed, "minecraft:diamond", 5);
+        same("cargo stored", "true".to_owned(), filled.to_string())
+    });
+    scenario.wait(5);
+    scenario.run(format!("kill @e[tag={tag}]")).wait(30);
+    let [x, y, z] = pos;
+    scenario.command(format!(
+        "execute if entity @e[type=minecraft:item,x={x},y={y},z={z},distance=..6,nbt={{Item:{{id:\"minecraft:diamond\",count:5}}}},limit=1]"
+    ));
+    scenario.run(format!("kill @e[type=minecraft:item,x={x},y={y},z={z},distance=..8]"));
+    scenario
+}
+
 fn overdrive(index: usize) -> Scenario {
     let mut scenario = placed(index, "overdrive_accelerates_a_furnace");
     scenario
@@ -546,6 +577,7 @@ pub fn batches() -> Vec<Vec<Scenario>> {
         regeneration_water(4),
         console_counts(5),
         overdrive(6),
+        steed_cargo(7),
     ];
     let zones = vec![
         natural(0, "vanilla_natural_zombie_suppressed", "minecraft:zombie", None, false),

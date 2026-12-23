@@ -243,6 +243,9 @@ fn apply(host: &mut dyn ServerHost, species: Species, entity: EntityRef, player:
                     if let Some(stack) = item_stack(host, &format!("sandstorm:steed_upgrade_{item}"), 1) {
                         let _ = entity.spawn_at_location(host, stack, 0.5);
                     }
+                    if module == "cargo" {
+                        crate::steed_cargo::spill(host, entity, memory);
+                    }
                 }
             }
             feedback(host, "minecraft:block.smithing_table.use");

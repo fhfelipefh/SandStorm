@@ -199,6 +199,8 @@ mod ui2_terraformer;
 mod ui2_turret;
 mod ui2_views;
 mod ui_console;
+mod datapad_blueprints;
+mod steed_cargo;
 mod ui_labels;
 mod ui_layout;
 mod ui_machines;
@@ -249,6 +251,12 @@ impl Hooks for SandStorm {
             gap_zones::advance(now);
         }
         spaceship::tick(host);
+        steed_cargo::tick(host);
+        ui_console::tick(host);
+        vanilla_tweaks::restore_sneak(host);
+        if let Some(now) = event_world::overworld(host).and_then(|level| level.game_time(host)) {
+            datapad_blueprints::tick(host, now);
+        }
         item_sim::tick(host);
         block_contact::tick(host);
         block_interact::tick(host);
@@ -411,12 +419,16 @@ impl Hooks for SandStorm {
         tooltips::register(r);
         growth::register(r);
         neural_lance::register(r);
+        steed_cargo::register(r);
     }
 
     fn server_stopped(&self, _: &mut dyn ServerHost, _: &mut mod_api::ServerStoppedEvent) {
         event_weather::reset();
         entity_voices::reset();
         neural_lance::reset();
+        steed_cargo::reset();
+        datapad_blueprints::reset();
+        ui_console::reset();
         event_seismic::reset();
         event_suit::reset();
         item_sim::reset();
@@ -450,10 +462,13 @@ impl Hooks for SandStorm {
 
     fn menu_clicked(&self, host: &mut dyn ServerHost, event: &mut mod_api::MenuClickedEvent) {
         more_capsule::clicked(host, event);
+        steed_cargo::clicked(host, event);
     }
 
     fn menu_closed(&self, _: &mut dyn ServerHost, event: &mut mod_api::MenuClosedEvent) {
         more_capsule::closed(event);
+        steed_cargo::closed(event);
+        ui_console::closed(event);
         ui_terminal::closed(event.uuid, event.window);
     }
 
@@ -554,6 +569,9 @@ impl Hooks for SandStorm {
                 if let Some(result) = vanilla_tweaks::sprint_mount(&mut *server, event) {
                     return Some(result);
                 }
+                if let Some(result) = vanilla_tweaks::quiet_mount(&mut *server, event) {
+                    return Some(result);
+                }
                 if let Some(result) = more_hooks::entity_interact(&mut *server, event) {
                     return Some(result);
                 }
@@ -589,6 +607,14 @@ impl Hooks for SandStorm {
     fn living_death(&self, host: &mut dyn ServerHost, event: &mut mod_api::LivingDeathEvent<'_>) -> mod_api::Flow {
         entity_mobs::on_death(host, event);
         mod_api::Flow::Continue
+    }
+
+    fn living_death_post(&self, host: &mut dyn ServerHost, event: &mut mod_api::LivingDeathPostEvent<'_>) {
+        steed_cargo::on_death(host, event.entity);
+    }
+
+    fn key_mapping_pre(&self, host: &mut dyn mod_api::ClientHost, event: &mut mod_api::KeyMappingPreEvent<'_>) -> mod_api::Flow {
+        if steed_cargo::key_pressed(host, event) { mod_api::Flow::Cancel } else { mod_api::Flow::Continue }
     }
 
     fn living_drops(&self, host: &mut dyn ServerHost, event: &mut mod_api::LivingDropsEvent<'_>) -> mod_api::Flow {
@@ -648,7 +674,7 @@ impl Hooks for SandStorm {
         host: &dyn mod_api::ClientHost,
         event: &mut mod_api::ScreenKeyPressedPreEvent<'_>,
     ) -> mod_api::Flow {
-        if ui_terminal::key_pressed(host, event) { mod_api::Flow::Cancel } else { mod_api::Flow::Continue }
+        if ui_terminal::key_pressed(host, event) || ui_console::key_pressed(host, event) { mod_api::Flow::Cancel } else { mod_api::Flow::Continue }
     }
 
     fn register_entity_renderers(&self, _: &RegistrationContext, event: &mut mod_api::RegisterEntityRenderersEvent<'_>) {
@@ -660,6 +686,7 @@ impl Hooks for SandStorm {
         gap2_recall::client_tick(host);
         gap2_overlay::client_tick(host);
         ui_sync::client_tick(host);
+        ui_console::client_tick(host);
     }
 
     fn submit_custom_geometry(&self, host: &dyn mod_api::ClientHost, event: &mut mod_api::SubmitCustomGeometryEvent<'_>) {
@@ -689,6 +716,7 @@ impl Hooks for SandStorm {
 
     fn player_logged_out(&self, _: &mut dyn ServerHost, event: &mut mod_api::PlayerLoggedOutEvent<'_>) {
         event_fused_suit::logged_out(event.player);
+        datapad_blueprints::forget(event.player);
         sys_quest::player_logged_out(event.player);
     }
 
